@@ -1,0 +1,1039 @@
+Crypto方向
+1.签到
+出题人：wangtanzi
+类型：Crypto
+Flag:flag{CROSS_THE_FENCE_AND_EAT_BACON}
+解题过程：刚开始看这道题时，马上想到先丢进栅栏解码器，选择四层栅栏再丢进培根解码器解码，但是发现有错误的字符，这样做显然不可以恢复明文。然后看看是不是栅栏加密再培根解码，也不对。我开始研究栅栏密码的特点。栅栏密码就是把加密的明文分为N个为一组，然后把每组的第一位和第二位分别提取出来拼接在一起。根据4层栅栏，我推断出每组30个，于是我将将这120个字母每30个截断，分成4组，但是往横读依旧会读出不合法的BBBBA，所以我想到应该是从上往下读。结果：
+AAABA BBBBA ABABA AAABA AAAAA AABBB
+ABAAA ABABB AAAAA AAAAA AAABA AAAAB
+AAABA AAABA BAAAB BAAAB BABAA AAABA 
+BABBB AAAAA ABBAA AABAB AAAAB AABAA
+然后：AAABABAAAAABBABBAAABBAAABBAABAAABBBAABAAAABABAABAAABBAAAAABAAABAAAAAAAABBAAAAABBAABAAAAAAABAABAAAAABAAAAAAAABAABBABABBAA
+丢进解码器后（24位）得到了正确的结果、
+总结：做这道题，4层栅栏应该想到把这段密文分成4组。再看看怎么样读可以读出明文。首先往横读一定会碰到那个不合法的BBBBA，所以就纵向读，得到了答案。做本题必须要明白栅栏密码和培根密码是怎么加密的。
+
+
+
+
+2.简单RSA
+类型：Crypto
+出题人：Burry
+Flag:flag{RSA_is_so_amazing}
+题目信息：最简单的RSA
+题目给的代码：
+# 初探 RSA
+给定一组未使用填充的 RSA 参数：
+```text
+n = 6277101735386680763835789512893946382249585600355786358579
+e = 65537
+c = 1464504621428573518146796322459017865530248645483047228185
+```
+明文转换为整数后，使用以下公式加密：
+```python
+m = int.from_bytes(message, "big")
+c = pow(m, e, n)
+```
+请恢复明文并提交 flag，格式为 `flag{...}`。
+解题思路：n的位数小，可以进行直接分解，我把n丢进factordb.com，然后得到p=79228162514264337593543950397
+思路总结：对于RSA中的小素数，可以直接把它丢进factordb.分解，这样可以直接得到p的值。RSA攻击套路：
+
+from Crypto.Util.number import long_to_bytes, inverse
+n=...
+C=...
+e=...
+P=...（实际上更难的题目（p,q的位数很多，512比特，1024比特）是要用其他方法分解出来的。
+Phi=(p-1)(q-1)
+d=inverse(e,phi)（有些python版本不一定有，可以用pow(e,-1,phi)代替
+m=pow(c,d,n)
+m=long_to_bytes(m)
+print(m)
+
+
+
+
+
+
+3.残缺的素数
+方向：密码学
+出题人：（写这个WP的时候比赛结束了，不知道出题人是谁）
+考点：素数的补全，小根攻击
+题目给的程序：
+from Crypto.Util.number import *
+from secret import flag
+
+p = getPrime(1024)
+q = getPrime(1024)
+n = p * q
+e = 65537
+
+middle = (p >> 30) & ((1 << 800) - 1)
+
+tail = p & ((1 << 20) - 1)
+
+m = bytes_to_long(flag)
+c = pow(m, e, n)
+
+print(f"n = {n}")
+print(f"e = {e}")
+print(f"c = {c}")
+print(f"middle = {middle}")
+print(f"tail = {tail}")
+
+#n = 11806603901361340244588984383332636472592057312325189564975401334589550056518771526267396850783372068007182744895381225933602672307183688122357730439285723580988438464858800276764018209020639362470692714463019886231601761073315206833652800508988267732890680531913619128957368078711928058366974995769001524381306648134659933696842753585909030690795722437079815626604862965237726663283984965182169928725740469570114267005614144756581604333863236498270597885091219963005296890285244341272720371183627233495732054795252977866058413717865608894250283473179121447715044620202596769892660952827686194359802858920795650783549
+#e = 65537
+#c = 5508270471283791925275355748298183919104774225056280329106234760476951364161147812647805428738446601044545596095299398916967969705724488053229881169804345755406488550553758547627728046300508406959831164658382731007515255260135082801022649308298006142159045317044162289358039341247253920727599505696402434468293959298131998530509890827207106143084716706526109525339141117079892502898409256071615438410789600576289452347687770965508059835276477529900279317655016271405641975383502338058309432962480400509838872336399627502796468555580524100614361737560735381347171149860645695585825748294493667045424507469128145226079
+#middle = 4409304727862280860484117395905398794408587783734890745294160419157457596014165058917072653448657096251777514817938326412431360100961687548731286696186885358866001169969693536713454445901023519119100181293723227903779442402679123056506561949
+#tail = 853747
+解题过程：先看程序：有p,有q，然后末尾有一个c=pow(m,e,n)，很明显，这道题考察的是RSA。接着看加密部分，出题人把p往右移动30位，并截止到800位，所以这个middle泄露的p的部分是它的第30位到第830位。接着再看tail，右边是111111111111111...（共20个）再与p做按位与，所以得到的就是p的第1到第20位。所以现在很清楚了，目标是求得p的第20到第30位（二进制数）以及第831-1024位（二进制）到底是多少。（程序会把输入的十进制数自动转化为二进制，这也是这道题能解的原因之一，这样可以作位与从而泄露素数的一部分）。现在有两块未知，但是我注意到第20位到第30位，共有2**10=1024种可能，这种计算机完全可以进行枚举，所以我把它当成已知，设p的第1到第830位为known,那么，known=tail+2**20*g(g为第20到第30位二进制数的值）+middle*2**30。我设第830到第1024位的二进制数为A，那么，就有p=A*2**830+known。剩下的830到1024位，可以用小根攻击（coppersmith）。
+脚本如下：（因为我用的是Ubuntu里面的conda sage，所以要先保存好这个sage脚本）
+cat << 'EOF' > /home/zhangsan/solve6.sage
+n = 11806603901361340244588984383332636472592057312325189564975401334589550056518771526267396850783372068007182744895381225933602672307183688122357730439285723580988438464858800276764018209020639362470692714463019886231601761073315206833652800508988267732890680531913619128957368078711928058366974995769001524381306648134659933696842753585909030690795722437079815626604862965237726663283984965182169928725740469570114267005614144756581604333863236498270597885091219963005296890285244341272720371183627233495732054795252977866058413717865608894250283473179121447715044620202596769892660952827686194359802858920795650783549
+e = 65537
+c = 5508270471283791925275355748298183919104774225056280329106234760476951364161147812647805428738446601044545596095299398916967969705724488053229881169804345755406488550553758547627728046300508406959831164658382731007515255260135082801022649308298006142159045317044162289358039341247253920727599505696402434468293959298131998530509890827207106143084716706526109525339141117079892502898409256071615438410789600576289452347687770965508059835276477529900279317655016271405641975383502338058309432962480400509838872336399627502796468555580524100614361737560735381347171149860645695585825748294493667045424507469128145226079
+middle = 4409304727862280860484117395905398794408587783734890745294160419157457596014165058917072653448657096251777514817938326412431360100961687548731286696186885358866001169969693536713454445901023519119100181293723227903779442402679123056506561949
+tail = 853747
+
+found = False
+inv = inverse_mod(2^830, n)
+
+for gap in range(1024):  #这里就是枚举1024种可能
+    known = middle * 2^30 + gap * 2^20 + tail
+
+    PR.<x> = PolynomialRing(Zmod(n))
+    f = x + known * inv   #这里我解释一下为什么要用逆元，因为sagemath里面的small_root要求f必须是首一多项式（第一项系数为1）。原来的方程是这样的：A · 2^830 + known ≡ 0 (mod p)，现在取2**830在模n下的逆元，方程就变成：A + known · inv(2^830) ≡ 0 (mod p)（由于n是p的倍数，所以这里用modp同样能用，就不用求模p下的逆元了）
+    roots = f.small_roots(X=2^200, beta=0.4)  #求小根
+
+    if roots:
+        A = int(roots[0])
+        p = A * 2^830 + known
+        p = int(p)
+
+        if p > 1 and n % p == 0:
+            q = n // p
+            phi = (p - 1) * (q - 1)
+            d = inverse_mod(e, phi)
+            m = int(pow(c, d, n))
+            flag = m.to_bytes((m.bit_length() + 7) // 8, 'big')
+            print("flag =", flag)
+            found = True
+            break
+
+if not found:
+    print("not found")
+EOF
+得到答案：flag{split_bits_still_leave_small_roots} #给了考点，small_root
+总结：这里写一下小根攻击的一些应用条件：1.必须是存在N和p,q。2.p或q的未知数的位数不可以太多，1024位素数起码要知道56%，1024*56%约为573，但是我们知道这道题差不多800位，这个就能进行小根攻击了。3.必须含有构造出小根的多项式。
+模版：PR.<x> = PolynomialRing(Zmod(n))
+f = x + known * inv （多项式，且最高位系数必须为1）      
+roots = f.small_roots(X=2^200, beta=0.4)  #求小根
+    if roots:
+        A = int(roots[0])  #小根
+        p = A * 2^830 + known
+        p = int(p)
+
+
+
+
+
+4.题目：FHE
+类型：Crypto
+出题人：sntt
+考点：噪声排除，奇偶性判断
+题目给的加密程序:
+import os
+import random
+import uuid
+from Crypto.Util.number import getPrime
+
+flag = "flag{" + str(uuid.uuid4()) + "}"
+binary_flag = "".join(f"{ord(ch):08b}" for ch in flag)
+
+p = getPrime(512)
+q = getPrime(512)
+N = p * q
+NOISE_BITS = 64
+
+def Enc(m):
+    noise = 2 * random.randint(1, 2**NOISE_BITS)
+    return (m + noise + p * random.randrange(q)) % N
+
+def Add(a, b):
+    return (a + b) % N
+
+def Mul(a, b):
+    return (a * b) % N
+
+ciphertext = []
+public_keys = []
+
+for bit in binary_flag:
+    pk_i = p * random.randint(p // 4, p // 2) + random.randint(1, 2**16)
+    public_keys.append(pk_i)
+
+    r = random.randint(1, 2**NOISE_BITS)
+    c_i = Add(Enc(int(bit)), Mul(Enc(2), Enc(r)))
+    ciphertext.append(c_i)
+
+with open("pk.txt", "w") as f:
+    f.write(str(public_keys))
+with open("c.txt", "w") as f:
+    f.write(str(ciphertext))
+with open("N.txt", "w") as f:
+f.write(str(N))
+做题过程：先看一下程序，
+得到一个flag，flag每位字符的ASKII码是8位2进制，（binary_flag是flag的ASKII码二进制拼接,只有0和1）
+获取p,q有N（p,q,N均是大素数），有可能是RSA，不过先继续看下去。
+发现这里有三个加密函数，先跳过，看看给的数据是怎么样构成的。
+给出了公钥：公钥的形成过程：每一位是p*（p//4,p//2）之间的一个随机数再加一个1到2**16之间的一个随机数构成的。（推断出并不是RSA）
+根据上面的数学推导，我就可以知道，cmodp为奇数时，bit=1
+cmodp为偶数时，bit=0，所以现在就需要计算出p的值。
+根据公钥的构成，公钥的公式可以简化为pk_i=p*a+b(a=r(p//4,p//2),b=r(1,2^16)
+任意两个公钥的差值=pk_i-pk_ j=p(a_i-a_j)+(b_i-b_j)这里就得到了它们的差值是p的倍数，那么p的倍数，而且a_i-a_j大概处于p//4左右的级别，b_i-b_j对比p(a_i-a_j)太小了，绝大多数情况下，gcd就可以把它丢弃掉，gcd得到的就是p的值。可以使用gcd(a_i-a_j,a_k-a_l)就可以得到p的值了。（）
+所以这样就判断完了，所以写的程序思路就是：先读取公钥的一些位数，利用它们相减再gcd得到p。读取所有的c，然后cmodp就可以得到其奇偶性。接着利用cmodp为偶数时，bit=0,cmodp为奇数时，bit=1。这样就可以恢复flag的每位字符转成的8位ASKII码，再将8位ASKII码恢复成明文。但是我发现得到的gcd=1，这条路似乎走不通。思考了一下原因，把这么减似乎消不掉(b_i-b_j)，整除关系被破坏了。但我大概知道这个枚举的范围不会比65536大，可以进行枚举，只要我限制住gcd的条件，找到那个512bit的p就可以，于是尝试暴力枚举这条路了。程序如下：
+from math import gcd
+import ast
+
+with open(r"C:\Users\Administrator\Desktop\pk.txt") as f:
+    pks = ast.literal_eval(f.read())
+with open(r"C:\Users\Administrator\Desktop\N.txt", "r") as f:
+    N = int(f.read().strip())
+with open(r"C:\Users\Administrator\Desktop\c.txt", "r") as f:
+    ciphertext = ast.literal_eval(f.read())
+for r0 in range(1, 65536):
+    candidate = pks[0] - r0     #这里就是拿第一个公钥用了暴力枚举尝试，大概知道这个r0比较小，#不会比2**16大
+    g = gcd(candidate, N)     #所以就拿0到65536试一试，计算机很快就可以枚举完
+    if g > 1 and g.bit_length() == 512:
+        p = g
+        print("Found p:", p)
+        break
+bits=[]
+for ci in ciphertext:
+    bits.append((ci%p)%2)
+flag_bytes = []               #输出flag的二进制字节流
+for i in range(0, len(bits), 8):    
+    byte=0
+    for j in range(8):
+        byte=(byte<<1|bits[i+j])     #每8比特拼回一个字节
+    flag_bytes.append(byte)
+flag=bytes(flag_bytes)
+print(flag)
+解出flag:
+p: 12527860098724744671431246674419454039265519619889692307493955449466241190353849686637440749760972190016674761720991566528694399976479300178722084407725851
+b'flag{3ca6ab9b-e344-45af-99dc-dd25cf0eb7d5}'
+总结：本题利用了加密的噪声结构漏洞进行了破题。这个加密噪声的结构由大部分偶数构成，而本题又将flag的字节转化为了8位二进制数，所以给了这个加密程序的漏洞，只要利用好奇偶性，并且利用好N是p的倍数，那么就可以间接推断出明文的每一个二进制数是0还是1，再把转换成的二进制数按每8个取一个字节，这样就可以恢复出明文。（难点是p不知道，但是题目给了公钥的构成，而且加的常数还挺小，只有0-65536，所以我完全可以通过枚举的方式，再增加正确的p的限制条件，利用gcd把p还原出来）
+
+
+
+
+5.Decision 
+出题人：hata
+类型：Crypto
+Flag:flag{7h15_DDH_15_vu1n_r16h7?}
+题目加密程序：
+from Crypto.Util.number import getPrime
+from random import randint
+flag = b'flag{???}'
+p = getPrime(512)
+g = 2
+key = ''
+with open('output.txt', 'w') as f:
+    for _ in range(40):
+        coin = randint(0, 1)
+        key += str(coin)
+        x = randint(0, p - 2)
+        y = randint(0, p - 2)
+        if coin:
+            z = x * y % (p - 1)      
+        else:
+            z = randint(0, p - 2)    
+        data = (pow(g, x, p), pow(g, y, p), pow(g, z, p))
+        f.write(str(data) + '\n')
+key = sha256(key.encode()).digest()[:16]
+enc = AES.new(key, AES.MODE_ECB).encrypt(pad(flag, 16))
+print(p)
+print(enc.hex())
+
+p   = 9706421526104134675216178698618252594384526616513912867587820435227
+      2251960462208981889470591075609932646284381285885381078479607177090
+      29325452940057166067
+enc = '3923d855c2a08a7b9b0ce86682c52925a52e53428271c1b9e488fe9747bc63b7'
+首先先看懂这个加密程序：有点类似于抛40次硬币，然后key是由抛硬币抛出的结果组合成的。p已经给出。x,y是0到p-2之间的一个随机数.然后经过一系列规则转为data，也就是output.txt。题目还给了一个enc，可以用来验证解密得到的flag对不对。现在就是需要知道密钥key是什么，才可以解出来这个题。当看到data的构成且知道g=2是，马上就想到了二次剩余。P-1是一个偶数。所以中间的加密规则就是这样的：当coin=1时，x，y只有它们同时为奇数的时候，x*y才能是奇数。x和y只要有一个不是奇数，那么x*y的结果一定是偶数。根据二次剩余：一个数 A 是二次剩余（QR）当且仅当它的 Legendre 符号 = 1，非剩余（QNR）当且仅当 = -1。我们看不到x,y,z的本身，但是知道data = (pow(g, x, p), pow(g, y, p), pow(g, z, p))。设为（X,Y,Z），由于g=2 ，Legendre(2) = -1,则Legendre(g^k) = Legendre(2)^k = (-1)^k。如果k是一个偶数，那么Legendre(g^k)=1.如果k是一个奇数，那么Legendre(g^k)=-1。所以这样就可以得到x,y,z的奇偶性了：只要L(X)=-1，x就为奇数，L(x)=1，x为偶数。y,z也是同理。总之，洛让德符号可以让我们看到x,y,z的奇偶性。那么根据奇偶性关系，L(Z) = (-1)^(x*y) = (-1)^x * (-1)^y = L(X) * L(Y)。当 coin = 1 时，z = x * y mod (p-1)，所以无论 X, Y 是否为二次剩余，都一定满足 L(Z) = L(X) * L(Y)。如果某一组不满足 L(Z) == L(X) * L(Y)，则该位一定不是 coin = 1，只能是 coin = 0。而 coin = 0 时，由于 z 是随机生成的，等式可能碰巧成立，也可能不成立，因此满足等式的位仍然不能直接确定。不知道，所以就需要爆破密钥了。
+根据这个规则，我写了下面这个脚本。
+import os
+import hashlib
+from multiprocessing import Pool
+from Crypto.Cipher import AES
+from Crypto.Util.Padding import unpad
+p = 9706421526104134675216178698618252594384526616513912867587820435227225196046220898188947059107560993264628438128588538107847960717709029325452940057166067
+enc = bytes.fromhex(
+    '3923d855c2a08a7b9b0ce86682c52925a52e53428271c1b9e488fe9747bc63b7')
+TARGET = b'flag{'
+triples = []
+with open(r'C:\Users\Administrator\Desktop\output1.txt', 'r') as f:
+    for line in f:
+        line = line.strip()     #这里把读取出来的x,y,z转化为元组。
+        if line:
+            gx, gy, gz = eval(line)
+            triples.append((gx, gy, gz))
+assert len(triples) == 40   #检测一下长度对不对
+
+
+def bit(A):
+    return 0 if pow(A, (p - 1) // 2, p) == 1 else 1
+forced_zero, unknown = [], []
+for i, (gx, gy, gz) in enumerate(triples):
+    bx, by, bz = bit(gx), bit(gy), bit(gz)
+    if bz == (bx & by):                 #规则判定，运用欧拉判定法判断洛让德符号
+        unknown.append(i)
+    else:
+        forced_zero.append(i)
+UNK = tuple(unknown)   #不确定位的索引表，方便传输给子进程
+def work(rng):
+    start, end = rng   #爆破
+    for v in range(start, end):   #暴力枚举
+        bits = ['0'] * 40
+        for pos, idx in enumerate(UNK):
+            bits[idx] = str((v >> pos) & 1)
+        key_str = ''.join(bits)
+        aes_key = hashlib.sha256(key_str.encode()).digest()[:16]
+       
+       if AES.new(aes_key, AES.MODE_ECB).decrypt(enc[:16]).startswith(TARGET):
+            return key_str
+    return None
+if __name__ == '__main__':
+    print('确定为 coin=0 的位数 :', len(forced_zero))
+    print('需要爆破的位数       :', len(UNK), '即 2^%d = %d' % (len(UNK), 2 ** len(UNK)))
+
+    N = 1 << len(UNK)
+    workers = max(2, os.cpu_count())
+    CHUNK = N // workers + 1
+    ranges = [(i * CHUNK, min((i + 1) * CHUNK, N)) for i in range(workers)]
+
+    coin = None
+    with Pool(workers) as pool:
+        for res in pool.imap_unordered(work, ranges):
+            if res:
+                coin = res
+                break
+    if coin is None:
+        print('未命中')
+    else:
+        aes_key = hashlib.sha256(coin.encode()).digest()[:16]
+        flag = unpad(AES.new(aes_key, AES.MODE_ECB).decrypt(enc), 16)
+        print('coin 序列  :', coin)
+        print('AES key    :', aes_key.hex())
+        print('解密得 flag:', flag.decode())
+
+程序判断器使用的是欧拉判定法（也就是那个bit函数）：
+A^((p-1)/2) ≡ 1  (mod p)   ⟺ A 是二次剩余
+A^((p-1)/2) ≡ -1 (mod p)   ⟺ A 是二次非剩余
+这里看到结果有14个是百分百的0，有26个要爆破，但是由于这个加密是ECB模式，ECB（电子密码本）模式的核心特点是每个 16 字节的数据块独立加密，块与块之间没有任何依赖关系。题目中 flag 的格式固定为 flag{...}，因此我们可以合理推测明文的前几个字节为 "flag{"。利用这一已知明文信息，我们在枚举每个候选密钥后，无需解密全部密文，只需对密文的第一个 16 字节块进行 AES-ECB 解密，并检查解密结果是否以 "flag{" 开头即可。
+总结：这道题考察了挺多知识点。1.考察二次剩余，用洛让德符号判断奇偶性（x,y,z）的奇偶性关系。2.还有ECB加密模式，既然已知明文，就可以利用ECB加密模式（每16个字节为一个加密块，加密块之间不相互依赖。）来减小爆破需要的时间。
+
+
+
+
+
+
+6.Certificate
+方向：密码学
+考点：AESGCM混合加密，RSA的dp泄露攻击，PEM格式的信息与解码；CTR模式解密
+flag{pem_redaction_cannot_hide_the_crt_secret}
+题目给的程序：
+import secrets
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+def encrypt(n: int, e: int, flag: bytes) -> dict:
+    key = secrets.token_bytes(32)
+    nonce = secrets.token_bytes(12)
+    wrapped_key = pow(int.from_bytes(key, "big"), e, n)
+    sealed = AESGCM(key).encrypt(nonce, flag, None)
+    return {
+        "wrapped_key": str(wrapped_key),
+        "nonce": nonce.hex(),
+        "ciphertext": sealed[:-16].hex(),
+}
+附件1：
+-----BEGIN RSA PRIVATE KEY-----
+MIIEwQIBAAKCAQEAgEMekWZHJ5pNCB4gXIqWing+8G+i0zjePOtI1ValfWr4AAjA
+6i/G/K+D1YX4WpbwBY+AKN54itP+G2NpCFc2tmm5naWllw0X+sCb4iTwgXk2IRS+
+FpcDId0n6tjs2Z5p6ofUNyXnOhuF3+PzULMWVO9BTt3GDbGgcZkO2JN1lbC7FDS8
+u0Ow68n9L4RfN7+Er66ow9aybfvZjKvF3S59wIK0IDa276VdJbuSrC4jjPOLVmUL
+HtDNuMv0tnQzjcGPDzq8CY3ilqXMqPz3NNDpF/xiWDCHd4fR/u1ezXeGzsRFsRsP
+lX5C77k6G/SD6DHubNcp57dLIuuOMC13LWfluQIhAJeT67BZcsNSTpEcXM3Eyir2
+qz0FXAoRVERpiEePFbAfAoIBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgYEAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACgYEAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAACgYBIVP5Wl7afiw1I85cZRjamwCgz5rYfvwNr7fE+uT457jS4
+hODnpmZ9gg9pci+IYoHIujxo8YmRONAITFxxOu9SOE3lz9rVS18BL8vDpCYWbUjW
+oXAa0D1wCBI7OAer52+lFQjJh54mLEP4rzlaGCWrAYf4MMis44DTpD79go/clQKB
+gQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKBgAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAA
+-----END RSA PRIVATE KEY-----
+附件2：{
+  "wrapped_key": "1948977865608833814167252672671233318145555941589934851070722396226190384820466622620469280123323072713392240421803354136918069648537273273928106673700096468416171908646579511626158092286788679156307428297591273746099700477269756690742572304992426818878472103347736337323159178484824899417761872070264352046632756204660338270132393152671324468440621522543320884554400841416404202980022537187969384398908924740751281041864988422997208978208183859727127514864679952364199955646711485597729063535965393864791891080110861619085657322788208801296028237742310016312516799808280478687755196059078678926473112010887094482338",
+  "nonce": "4365cf0db30fdbf0c1ec3446",
+  "ciphertext": "e4be8459108abb58c90341c9c7d4b40c4262879e84b72710c643d4793e2da2ccea8d9ade2fcfacfa408e33122005",
+}
+一个受损的密钥和密文
+做题过程：先看程序：加密程序：密钥有32字节，nonce有12字节（随机，用于AES-GCM），warpped_key的加密程序是用了RSA加密的方法，所以叫包裹的密钥：被RSA加密包裹了。然后是sealed，这是用了生成的key和nonce，对flag进行了AES-GCM加密。Ciphertext:去掉了最后的16字节。附件是被RSA包裹的key，还有nonce的值，密文，还有RSA的私钥。
+首先要知道AES-GCM加密是怎么回事：它是加密+完整性校验一起做的，对它进行解密时，必须验证tag，tag不对，则密文被改过，不能输出明文。但是AES-GCM模式的认证块刚好就是末尾的16字节，现在末尾的16个字节被砍了，所以是不可以直接GCM解密（AESGCM.decrypt）的，因为它解密时会进行认证，如果直接丢去解密就会报错，这是本题的坑点，也是一个破局点：就算不完整，但末尾的16个字节只是校验块，去掉也不会影响解密文。但是AES-GCM模式它的加密模式就是CTR模式，对于这个模式来讲，它不需要校验，用它解密就好，我只需要把RSA部分解出来（给了私钥这里是PEM格式的私钥，要把里面的字符拿去Base64解码），解出密钥，再利用AES-CTR模式解密（因为知道密钥了，AES就会被打崩），就可以解出flag了。
+首先要解决的是那个PEM格式：PEM 文件本质是：
+-----BEGIN RSA PRIVATE KEY-----
+Base64 编码的 DER 数据
+-----END RSA PRIVATE KEY-----
+这里我用在线工具eyeLL，得到dp,e,n的值
+这样可以看清楚考点了，这是RSA中的dp泄露攻击。所以这道题的破题思路是：解决掉pem模式，得到各个参数（本题就是泄露了dp，e还有n）进行RSA解密，然后再解决AES-GCM模式，用CRT模式来解密，得到flag。
+首先我们来解决dp泄露攻击
+dp泄露攻击的原理（知道dp,n,e）
+1.私钥d满足：d*e=1(mod(p-1));
+2.而根据dp=dmod(p-1)，
+3.显然dp*e=1(mod(p-1));
+4.然后我们即可构造出：dp*e-1就是p-1的整数倍，所以M=dp*e-1为p-1的整数倍。
+5.根据费马小定理，由于(p-1)可以整除M,所以随便找一个数，就设g=2,那么就有g**M=1(modp)，k=g**M-1为p的倍数。
+而这个M是根据p-1来构造的，所以k=g**M-1为q的倍数的概率很小。这时候，就可以用python的gcd，求gcd(k,n)，大概率都可以求到那个p。（这道题用了大e，排除了直接用枚举的可能性：e是一个256位的大数，枚举k的话就要枚举1到2**256了，2的256次方的量级非常恐怖，一台计算机可能得算个亿万年。gcd版不受影响，费马小定理不受数的大小影响，依旧可以随便取一个数，再用g**M-1仍然是p的倍数，所以可以继续用gcd来破解）
+然后的话就是破解GCM模式了，
+脚本如下：
+import base64, json, re
+from Crypto.Cipher import AES
+from math import gcd
+from pathlib import Path
+import ast
+from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
+dp = 50793261885158470944658366350988636195119711607117853727318601609563198519740803781537627694919568483518218968159152472934309871289791234701753378833937798406564661884257072270772122538666131064382618395067878335757724426795896330266311110244957016472246366286980812864110462780602900709145379798733389028501
+n = 16191600848385972264914016791149399735244668184328103652674972059185293406701937554641817361051175997521575669315945094995869859171012758651730899373708909421481980941500454940925423870950354288646575131322754697921523935348482468481281233687622382816294070391504888881691698964260871056911649830662821553339343025411508365974884925256541058666311909383045686105431230956644401401371987951421279297896611897523272475543598756301167697629767159451555371152033250694098667625290494750091755486475798506867245721606511051291212688592347254286842339736227345034876271279656685774776689002591288873423561142379083775600057
+e = 68560593319357761049776014030993777089527046123519635077915658403998940377119
+M = dp * e - 1
+p = gcd(pow(2, M, n) - 1, n)
+q = n // p
+phi = (p - 1) * (q - 1)
+d = pow(e, -1, phi)         #RSA解密
+print(f"p bits={p.bit_length()}, q bits={q.bit_length()}")
+
+with open(r"C:\Users\Administrator\Desktop\encrypted.txt") as f:
+    enc = json.load(f)
+aes_key_int = pow(int(enc["wrapped_key"]), d, n)     #这里就是把包裹的AES密钥弄出来
+key = aes_key_int.to_bytes(32, "big")
+
+nonce = bytes.fromhex(enc["nonce"])
+ct = bytes.fromhex(enc["ciphertext"])    #CTR解密常用流程
+ctr0 = nonce + (2).to_bytes(4, "big")  #这里要注意是从第二个块开始解的，第一个块是校验块，如果从1开始整个解密就会错位。
+dec = AES.new(key, AES.MODE_CTR, initial_value=ctr0, nonce=b"")
+print(dec.decrypt(ct).decode())总结：这道题考察的知识点很多(我复盘它也花了两个多小时，来消化这些知识点），有RSA的dp泄露攻击，有对PEM格式的泄露信息进行考察，有对AES-GCM的考察（最后的16个字符是校验段，去了它不影响解密，利用CTR模式进行解密）
+
+
+
+
+
+7.Pailliar加密算法
+题目名称：ezDec
+答案：flag{n0w_u_kn0w_P411113r_3ncryp710n_5ch3m3!!!}
+题目给的程序：
+from Crypto.Util.number import getPrime, bytes_to_long, GCD
+from random import randint
+
+def Gen():
+    p = getPrime(512)
+    q = getPrime(512)
+    n = p * q
+    phi = (p - 1) * (q - 1)
+    return n, phi
+
+def Enc(m, n):
+    while 1:
+        r = randint(1, n)
+        if GCD(r, n) == 1:
+            break
+    c = pow(n + 1, m, n**2) * pow(r, n, n**2) % pow(n, 2)
+    return c
+
+def Dec():
+    pass # The task is yours.
+
+m = bytes_to_long(b'flag{???}')
+pk, sk = Gen()
+c = Enc(m, pk)
+print(f'{pk = }')
+print(f'{sk = }')
+print(f'{c = }')
+
+'''
+pk = 153396211011150802817786720409497854855335807009308554623742617766338687957202189181399323636404512599740987069785432426073851317845807994224968901397122058915829056264442446377911660719557792351992477286189102744835410901118463454736945695694316266883012722210632296375435368060590606426473601302049741888291
+sk = 153396211011150802817786720409497854855335807009308554623742617766338687957202189181399323636404512599740987069785432426073851317845807994224968901397122034114566998484506235039866557939786543950426114130461601701559155358442341547187940900303852879190072403580201918270223937947081447768438300627126739819352
+c = 23454648989405998455733130363797025093915369298195332932532234307253066996867133848183383529921499342754070084339750432723101260156164092121746634956158905768156699869985985235027062789606436414762335952934868776399370328565784807635684203788254622367942236494702296234719951616388792136074106462217397877169534296587815760258248740713388625055612544133630291451685091324626452955144536285309806578562567743643707258971941866648097974497402558909259883552576424768761354715586575868939070605548594012898778666975120891943662846258866008745003057326832146910830020880162343978272933503463968624419774562173087275100835
+'''
+我的做题过程：
+初步推断：有RSA的特征，但不太可以确定，先阅读程序。
+但是注意到c的加密公式，可以知道，这个就是Pailliar算法的加密公式。
+读程序可得到关系：gcd(r,n)==1，联想到欧拉定理：r**(p-1)(q-1)=1mod(n)
+Dec，英语意思为decode，说明我要解密这个m出来。
+根据函数可知道，在这里pk=n，sk=phi
+目标是算出m。
+代码如下：
+from Crypto.Util.number import long_to_bytes,inverse
+
+
+pk = 153396211011150802817786720409497854855335807009308554623742617766338687957202189181399323636404512599740987069785432426073851317845807994224968901397122058915829056264442446377911660719557792351992477286189102744835410901118463454736945695694316266883012722210632296375435368060590606426473601302049741888291
+sk = 153396211011150802817786720409497854855335807009308554623742617766338687957202189181399323636404512599740987069785432426073851317845807994224968901397122034114566998484506235039866557939786543950426114130461601701559155358442341547187940900303852879190072403580201918270223937947081447768438300627126739819352
+c = 23454648989405998455733130363797025093915369298195332932532234307253066996867133848183383529921499342754070084339750432723101260156164092121746634956158905768156699869985985235027062789606436414762335952934868776399370328565784807635684203788254622367942236494702296234719951616388792136074106462217397877169534296587815760258248740713388625055612544133630291451685091324626452955144536285309806578562567743643707258971941866648097974497402558909259883552576424768761354715586575868939070605548594012898778666975120891943662846258866008745003057326832146910830020880162343978272933503463968624419774562173087275100835
+
+n = pk
+phi = sk
+
+L = lambda x: (x - 1) // n
+mu = inverse(phi,n)
+
+m = L(pow(c, phi, n * n)) * mu % n
+print(long_to_bytes(m))
+
+
+
+
+
+
+8.“简单的”手撕平方根（并非简单）
+出题人：LX... 方向：Crypto
+考点：二次剩余，Rabin 加密，Feistle 混淆，异或，动态连接，tonelli shanks 方法，中国剩
+余定理
+题目给的加密程序：
+from Crypto.Util.number import getPrime
+from Crypto.Util.strxor import strxor
+from gmpy2 import mpz, powmod, mpz_random, random_state, invert, is_prime
+from os import urandom
+from hashlib import sha3_512
+gmpy2_random_state = random_state(int.from_bytes(urandom(128)))
+with open("flag", "rb") as file:
+flag = file.readline()
+assert len(flag) <= 120
+def Sqrt(x, p):
+assert is_prime(p)
+x %= p
+if x == 0:
+return x
+pM1D2 = (p - 1) // 2
+if powmod(x, pM1D2, p) == p - 1:
+return None
+global gmpy2_random_state
+while True:
+r = mpz_random(gmpy2_random_state, p)
+if powmod(r * r - x, pM1D2, p) != 1:
+if r * r % p == x:
+return r
+break
+a, b, c, d = mpz(1), mpz(0), (-2 * r) % p, x
+for i in bin(pM1D2 + 1)[:1:-1]:
+if i == "1":
+a, b = (b - a * c) % p, b * d % p
+else:
+b = (a * d - b * c) % p
+c, d = (2 * d - c * c) % p, d * d % p
+assert a * a % p == x
+return a
+p, q = mpz(getPrime(513)), mpz(getPrime(513))
+n = p * q
+print(f"n = {n}")
+while True:
+try:
+x = mpz(int(input("x = ")))
+if 0 <= x < n:
+break
+except:
+pass
+print("Invalid x. Try again.")
+yp, yq = Sqrt(x, p), Sqrt(x, q)
+if yp is None or yq is None:
+print("y = None")
+else:
+y = (yp * q * invert(q, p) + yq * p * invert(p, q)) % n
+assert y % p == yp and y % q == yq and y * y % n == x
+print(f"y = {y}")
+padded_flag = flag + urandom(128 - len(flag))
+l, r = padded_flag[:64], padded_flag[64:]
+l = strxor(l, sha3_512(r).digest())
+r = strxor(r, sha3_512(l).digest())
+m = mpz(int.from_bytes(r + l, byteorder="little"))
+c = m * m % n
+print(f"c = {c}")
+做题过程：先看懂加密程序：这个题目有动态环境，那么这个应该是服务器的工作源码。第
+一段：生成 128 位的随机数，再打开 flag 这个文件（大概率每次服务器生成的 flag 都不一样），
+检验一下 flag 的长度是否小于 120。然后定义加密函数：这是 Cipolla 算法，用来求模素数
+平方根，也就是解 r² ≡ x (mod p)。（二次剩余）：（整个加密函数就是干这个事情，不
+需要看它里面长什么样）。接着获取 p 和 q，均为 513 比特，然后得到 n 并打印出 n，但是
+由于这个服务器是动态服务器，所以应该每次返回的 n 均不一样，这就要求整个脚本必须一
+次性把所有的事情干完。再接着是程序的预言机，会要求输入一个 x（完全平方数），求
+yp**2=x(modp)和 yq**2=x(modq)，如果没有根，那就会返回 None。有根，就会进行 CRT(中
+国剩余定理），返回一个平方根 y。（其实整个复杂的东西就是为了返回平方根出来）接着，
+就是加密 flag:首先是 flag 再随机填充到 128 位（打补丁），接着把补丁拆成两半，分别为 l
+和 r。然后 l = strxor(l, sha3_512(r).digest()) ；r = strxor(r, sha3_512(l).digest())这个是 Feistle 一
+轮（注意到用的是 sha3_512 算法，是属于不可逆的加密，但是对于攻击来说好在用的是 Feistle
+混 淆 ， 所 以 就 算 里 面 用 的 是 不 可 逆 加 密 ， 照 样 也 可 以 还 原 l 和 r ） 。 接 着 ：m = mpz(int.from_bytes(r + l, byteorder="little"))，这里是把 r+l 拼成了一个整数，不过注意用的是
+小端，所以解密的时候也要用小端。接着是 c=m*m%n，是 Rabin 加密。最后输出密文。
+然后我学习了这道题的一些相关的知识后，我先这样做，先试用一个收返回信息脚本：
+import socket
+import time
+s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+s.connect(("nc1.ctfplus.cn", 20854))
+time.sleep(1)
+data = s.recv(4096).decode()
+print(data)
+s.close()
+收到了这些信息：
+n = 464734682113968282280735832911257460983202093566089799172749961044364338265
+248623592852127861489683725305628179009049821791575916558342220801170386192026
+238616443275139814141106789569523352251793805127469988312845571869127530411381
+357715316786897906299713841066321369487470337635485053907259085486717846034123
+x =然后我再尝试重连，发现 n 变了，这就印证了我之前的猜测：flag,n 每次连接服务器都会变
+化。所以我必须要一次性把 flag 给提取出来（连接服务器一次，flag 和 n 会变一次）。然后
+这个 x=后面是空的，这也说明之前的那个 input，确实就是等我输入一个 x。所以这道题我
+必须借助这个平方根预言机，把这个 n 给分解出来。注意到之前看到那个加密程序用中国剩
+余定理，然后如果是二次剩余，方程应该会出现 4 个根，然后将这四个根代回去进行解密，
+看看哪一个跟可以输出正常的 flag。所以我必须构造出一个式子，让这个平方根预言机把 p
+分解出来，这样才可以攻破外层的 rabin 加密。
+我先说一说二次剩余是什么：二次剩余就是：设 p 是奇素数，a 是整数且 p ∤ a。如果存
+在 x 使得
+x² ≡ a (mod p)
+则称 a 是模 p 的二次剩余；否则称为二次非剩余。判断二次剩余可以用欧拉判别法：
+对奇素数 p 和 a，
+a^((p-1)/2) ≡ 1 (mod p) → a 是二次剩余
+a^((p-1)/2) ≡ -1 (mod p) → a 是二次非剩余
+这道题的预言机就是这样，用了欧拉判别法，如果输入一个值 x，它就会用这个判别法来判
+断是不是二次剩余。如果是，它会返回其中的一个根，如果不是，就会返回 None。
+于是，我构造了一个必然会是二次剩余的式子：x=v**2mod(n),其中 v 是一个随机数。
+上面这个推导验证了我这个式子构造的合理性。所以我就给服务器发送了这个
+v = random.randrange(2, n-1)
+s.sendall(str(v*v % n).encode()+b"\n")
+然后：发送 x = v² mod n，服务器返回 y 满足：
+y² ≡ x ≡ v² (mod n)
+(y - v)(y + v) ≡ 0 (mod n) #这里就转化为了根的问题了
+接着：y-v=0(modp);y+v=0(modq),y-v 必定会是 p 的倍数，y+v 是 q 的倍数，这样就可以利用
+gcd 求出 p
+如果 y ≢ ±v (mod n)，那么 y - v 不会同时被 p 和 q 整除，所以：
+g = gcd(y - v, n)
+会得到非平凡因子 p 或 q。然后：
+q = n // g
+这样就分解得到 n 了。
+下一步，要做的就是中国剩余定理合并（也就是 Rabin 解密）：
+这里不多论述（比较麻烦），直接上结论：模 p 下有 ±rp，模 q 下有 ±rq，两两 CRT 合
+并，就是四个根。满足 x ≡ a (mod p)x ≡ b (mod q)，其中 a ∈ {rp, p - rp}，b ∈ {rq, q - rq}。
+要找一个 x mod n 同时满足这两个同余式。
+意思是：模 p 下有两个根：rp 和 p - rp（即 -rp）
+模 q 下有两个根：rq 和 q - rq（即 -rq）
+最后合并一下就是四个根（这样就把 modn 的根拆成了比较好算的 modp 和 modq
+的根了）于是写了这一段：
+for a in (rp, p - rp):
+for b in (rq, q - rq):
+m = (a * q * pow(q, -1, p) + b * p * pow(p, -1, q)) % n
+这样就可以得到模 n 下的四个候选明文了，接着就是 ferstile 恢复（无需管里面那
+个不可逆加密算法）。原加密算法：
+r = l ^ SHA3_512(r) # 第 1 轮：改 r
+l = r ^ SHA3_512(l) # 第 2 轮：改 l
+现在就是要进行逆向还原，
+mb 是将候选明文 m 转为 128 字节小端序字节串 ，前 64 字节为 l，后 64 字
+节为 r。
+r = mb[64:] ^ SHA3_512(mb[:64])
+l = mb[:64] ^ SHA3_512(r)
+flag = l + r
+原因：恢复出的 m 转为 128 字节小端序后，前 64 字节为 l，后 64 字节为 r。
+题目使用 Feistel 结构进行加密，其核心性质是：轮函数无需可逆，整个结构仍然可逆，
+因为 XOR 运算满足 a ⊕ b ⊕ b = a。
+最后就是明文筛选：
+if flag.startswith(b"flag{"):用这个进行判定（不过不太确定是不是，只是尝试，
+事实证明确实开头是这个）
+其实还有一种更通用的办法：由于 flag 为可打印 ASCII 字符串，而错误候选的
+字节均匀分布在 0x00 ~ 0xFF，可通过检查前 16 字节是否全部落在可打印区间
+[0x20, 0x7E) 来筛选。该条件误判概率约为 (96/256)^16 ≈ 1.7 × 10⁻ ⁷，足以唯
+一确定正确 flag。若候选结果中包含 \x00 填充字节，则截断取有效部分。
+脚本： if all(32 <= x < 127 for x in flag[:16]):
+print("FLAG =", flag.split(b"\x00")[0] if b"\x00" in flag else flag[:120])
+hit = True
+总结：这道题我复盘起来感觉难度真的好大（进行了好多数学推导），不过也谢谢
+这道题，让我算是理解了二次剩余的本质了。这类题我觉得可以这样做：先看加密程序，
+确定加密部分是什么。然后利用最简单的接收服务器输出的脚本，看看是什么情况。然
+后看加密程序，想想可以怎么破解掉（这道题的平方根预言机本身就是个大漏洞，发送
+x=v**2modn 就可以骗平方根预言机输出数据，利用 gcd 来算出 p），p 被算出来了，
+Rabin 算法就被打崩了，就可以利用中国剩余定理解出四个候选根了。最后一层 Feistle
+算法不可怕，利用它的结构可逆性就可以搞定
+
+
+
+
+
+
+9.Bivariate copper(赛后补充）
+解题人：up686
+flag = b'flag{H4hAHhhHh4_c0pP3r_N07_v1OI3n7_3n0uGh}'
+原题：
+from Crypto.Util.number import *
+from secret import *
+
+with open("message", "r") as f:
+    message = f.read().strip().encode()
+
+m = bytes_to_long(flag)
+message = bytes_to_long(message)
+
+p = getPrime(1024)
+q = getPrime(25)
+N = p * q
+e = 65537
+
+c = pow(message, e, N)
+r1, r2 = getPrime(512), getPrime(512)
+k = getPrime(64)
+
+t1 = (k * inverse(m + r1, p)) % p
+t2 = (k * inverse(m + r2, p)) % p
+
+leak1 = t1 >> 244
+leak2 = t2 >> 244
+
+print(f'{e = }')
+print(f'{N = }')
+print(f'{c = }')
+
+print(f'{k = }')
+print(f'{r1 = }')
+print(f'{r2 = }')
+print(f'{leak1 = }')
+print(f'{leak2 = }')
+
+'''
+e = 65537
+N = 3333577291839009732612693330613476891341287017491683764014849337158389717338712200133085615150269196268856288361865352673921704626130772582853528604556994221890454520933132803888321775335519781063447756692130742361931522856942232406992357982482263472763363458621836220024977864980600979194500121897419553619426163227
+c = 1277272201928931051067525742142583320131498687502905469530557519241347169899260720694873154669476372724906606385788056536109971768256973988460766527896895880291037980646963981472637862512247195798266373251524526460097881602691641026093728861572872156172787168597410496150253340538386296663073088345799201197096884740
+k = 9352039867057736323
+p=141728564220215689105745310666761712438508810180329898864435481120368603802944433535439870033233448775648620641750653586896162186017744701345428383181658483867762748650405587002562099473480910200825070136353056453764908432415631471548522147066421239360596574292417840898610873956701534267841521331362184363411
+r1 = 10421792656200324147964684790160875926436411483496860422433732508593789212449544620816674407170998779863336939494663076247759140488927744939619406024905901
+r2 = 8806088830734144089522276896226392806947836111998696180055727048752624989402057411311728398322297424598954586424896296000606209022432442660527640463521679
+leak1 = 4266222222502644630611545246271868348722888987303187402827005454059765428769160822475080050046035916876078546634293907218937483241284454918367519709206766322037148585465519188582916280829212776096606923824120883699251868362915920299645
+leak2 = 1176921186497191878459783787148403806360469809421921990427675048480656171919274113895695842508460760829511824635106692634456334400022597605585661597793889066395539405395254174368285751236344600489419240628821864912762242188289636510706
+'''
+
+首先知道，这里面有两个可以求解的，一个是messege，一个是m。最终目标就是得到那个flag，messege可能是一个解题提示，用的一个RSA加密。首先看到，q很小，只是个25位素数，p是1024位素数，这个可以直接丢进factordb.com分解。得到p:p = 141728564220215689105745310666761712438508810180329898864435481120368603802944433535439870033233448775648620641750653586896162186017744701345428383181658483867762748650405587002562099473480910200825070136353056453764908432415631471548522147066421239360596574292417840898610873956701534267841521331362184363411。然后就是简单的RSA解密了：脚本如下：
+from Crypto.Util.number import long_to_bytes
+e = 65537
+N = 3333577291839009732612693330613476891341287017491683764014849337158389717338712200133085615150269196268856288361865352673921704626130772582853528604556994221890454520933132803888321775335519781063447756692130742361931522856942232406992357982482263472763363458621836220024977864980600979194500121897419553619426163227
+c = 1277272201928931051067525742142583320131498687502905469530557519241347169899260720694873154669476372724906606385788056536109971768256973988460766527896895880291037980646963981472637862512247195798266373251524526460097881602691641026093728861572872156172787168597410496150253340538386296663073088345799201197096884740
+k = 9352039867057736323
+p=141728564220215689105745310666761712438508810180329898864435481120368603802944433535439870033233448775648620641750653586896162186017744701345428383181658483867762748650405587002562099473480910200825070136353056453764908432415631471548522147066421239360596574292417840898610873956701534267841521331362184363411
+r1 = 10421792656200324147964684790160875926436411483496860422433732508593789212449544620816674407170998779863336939494663076247759140488927744939619406024905901
+r2 = 8806088830734144089522276896226392806947836111998696180055727048752624989402057411311728398322297424598954586424896296000606209022432442660527640463521679
+leak1 = 4266222222502644630611545246271868348722888987303187402827005454059765428769160822475080050046035916876078546634293907218937483241284454918367519709206766322037148585465519188582916280829212776096606923824120883699251868362915920299645
+leak2 = 1176921186497191878459783787148403806360469809421921990427675048480656171919274113895695842508460760829511824635106692634456334400022597605585661597793889066395539405395254174368285751236344600489419240628821864912762242188289636510706
+q=N//p
+phi=(p-1)*(q-1)
+d=pow(e,-1,phi)
+message=pow(c,d,N)
+message=long_to_bytes(message)
+print(message)
+得到：b'Hurry up and go smelt copper!'
+这里就提示了解题方法了，这个就是双变量coppersmith。为什么呢？首先t1,t2都是高位泄漏，泄露了高780位。做二元coppersmith，要构造二元多项式 f(x,y)≡0(modp)。首先根据题目给的关系：t1=k*(m+r1)(mod p),t2=k*(m+r2)(modp);m=t1*k**(-1)-r1(modp);m=t2*k**(-1)-r2(modp).这里可以发现m可以消去，得到：k*t1**(-1)-r1=k*t2**(-1)-r2(modp).化简一下，得到：k*(t2-t1)=(r1-r2)*t1*t2.不妨设A1=leak1<<244+,A2=leak2<<244,则t1=A1+x;t2=A2+y。那么就可以得到：k*(A2-A1+y-x)=(r1-r2)*(A2+y)*(A1+x)(modp)那么就可以得到f(x,y)=k(A2-A1+y-x)-(r1-r2)(A2+y)(A1+x)=0(modp)。这样我们就构造了一个二元二次多项式。为什么这个x,y可以被出题人说的二元coppersmith解出来呢？因为有个结论，二元coppersmith，如果x*y<根号p那么就说明x,y相对p来说就很小，属于二元coppersmith可以解的范围。已知x，y数量级是2**244，根号p的数量级是2**512，x*y的数量级是2**488.可见，x,y,x*y均对比p都小。所以这个题目是可以被二元coppersmith干掉的。本人只是个大一小登，技术有限，不会用程序解这个方程，然后在网上找了一个这个脚本：
+def small_roots(f, bounds, m=1, d=None):
+    if not d:
+        d = f.degree()
+
+    R = f.base_ring()
+    N = R.cardinality()
+
+    f /= f.coefficients().pop(0)
+    f = f.change_ring(ZZ)
+
+    G = Sequence([], f.parent())
+    for i in range(m + 1):
+        base = N ^ (m - i) * f ^ i
+        for shifts in itertools.product(range(d), repeat=f.nvariables()):
+            g = base * prod(map(power, f.variables(), shifts))
+            G.append(g)
+
+    B, monomials = G.coefficient_matrix()
+    monomials = vector(monomials)
+
+    factors = [monomial(*bounds) for monomial in monomials]
+    for i, factor in enumerate(factors):
+        B.rescale_col(i, factor)
+
+    B = B.dense_matrix().LLL()
+
+    B = B.change_ring(QQ)
+    for i, factor in enumerate(factors):
+        B.rescale_col(i, 1 / factor)
+
+    H = Sequence([], f.parent().change_ring(QQ))
+    for h in filter(None, B * monomials):
+        H.append(h)
+        I = H.ideal()
+        if I.dimension() == -1:
+            H.pop()
+        elif I.dimension() == 0:
+            roots = []
+            for root in I.variety(ring=ZZ):
+                root = tuple(R(root[var]) for var in f.variables())
+                roots.append(root)
+            return roots
+
+return []
+但是我尝试过接上后面的代码后，首先sagemath9.2就提醒我需要把B, monomials = G.coefficient_matrix()​换成B, monomials = G.coefficient_monomial()。换了之后，虽然能运行了，但是5分钟过后依旧没有出结果。用AI分析了一下才知道，原因是：把 14 个短向量塞进一个理想，然后求解 I = H.ideal() 之后，I.dimension() 和 I.variety(ring=ZZ) 在 Sage 内部都要触发 Gröbner 基计算。这是通用多元多项式系统的标准解法，但代价极高： 1. Buchberger 算法要反复计算 S-多项式并约化，14 个生成元两两配对就有几十个 S-对，中间结果的系数会剧烈膨胀（coefficient swell），而且是在 ℚ 上算，没有模 p 那种约减保护。 2. dimension() 算一次，variety() 很可能再触发一次，重复付费。 3. 它要的是理想的全部公共零点，信息量严重过剩。这是一个为了通用而牺牲速度的脚本。所以上面那个small_root方法解这个题很难行得通，算的极慢。那么如何进行改进呢？询问了AI的建议，可以这么改：前面的逻辑是不变的： f /= f.coefficients().pop(0) 或 f / f.coefficients()[0]：把首系数（本题是 xy 项）归一化。 G 的构造：base = N^(m-i) * f^i 加上 product(range(d), repeat=nvariables) 的位移，18 个多项式。  列缩放 → LLL → 反缩放。但是后面短向量求根时，只取两个短向量做结式消元 Res_y(h1, h2) 只是算一个 Sylvester 矩阵的行列式。这类短向量对 y 的次数最多 3，所以 Sylvester 矩阵只有约 6×6，用 Bareiss 算法瞬间出结果。得到的是一元多项式，roots(ring=QQ) 走有理根定理，回代再解一次一元方程即可。整个后处理是多项式时间的，跟 LLL 比几乎可以忽略。 数学上两个就够：每个短向量都由 Howgrave-Graham 保证在真根处取值为 0，所以任意两个的公共零点必然包含真根。结式把"公共零点"投影到 x 轴，真根一定在结果里。14 个生成元提供的额外约束对找根没有帮助，只会拖慢 Gröbner 基。可以用结式把二元问题降成一元问题。专门针对二元coppersmith的脚本：
+from sage.all import *
+from Crypto.Util.number import *
+import itertools
+def small_roots(f, bounds, m=1, d=None):
+    if not d:
+        d = f.degree()
+    R = f.base_ring()
+    N = R.cardinality()
+
+    f = f / f.coefficients()[0]      # 不破坏原列表
+    f = f.change_ring(ZZ)
+    P = f.parent()
+
+    # 1) 构造多项式族
+    G = Sequence([], P)
+    for i in range(m + 1):
+        base = N ^ (m - i) * f ^ i
+        for shifts in itertools.product(range(d), repeat=f.nvariables()):
+            g = base * prod([var ^ s for var, s in zip(f.variables(), shifts)])
+            G.append(g)
+
+    # 2) 系数矩阵 + 列缩放 + LLL
+    B, monomials = G.coefficients_monomials()
+    monomials = vector(monomials)
+    factors = [monomial(*bounds) for monomial in monomials]
+    for i, factor in enumerate(factors):
+        B.rescale_col(i, factor)
+    B = B.dense_matrix().LLL()
+    B = B.change_ring(QQ)
+    for i, factor in enumerate(factors):
+        B.rescale_col(i, 1 / factor)
+
+    # 3) 取出短向量对应的多项式，统一搬到 QQ 多项式环
+    names = P.variable_names()
+    QQxy = PolynomialRing(QQ, names)
+    gx, gy = QQxy.gens()
+
+    def to_qq(h):
+        out = QQxy(0)
+        for exp, c in h.dict().items():
+            term = QQxy(1)
+            for g, e in zip(QQxy.gens(), exp):
+                if e:
+                    term *= g ^ e
+            out += QQ(c) * term
+        return out
+
+    Hq = [to_qq(h) for h in (B * monomials) if h != 0]
+    if len(Hq) < 2:
+        return []
+
+    # 4) 结式消元：对 y 取 resultant，得到只含 x 的一元多项式
+    def only_x(res):
+        Px = PolynomialRing(QQ, 'X'); X = Px.gen()
+        coeffs = {}
+        for exp, c in res.dict().items():
+            coeffs[exp[0]] = coeffs.get(exp[0], 0) + c   # exp=(ax,ay)，ay 应为 0
+        return sum(Px(c) * X ^ k for k, c in coeffs.items())
+
+    def only_y(res):
+        Py = PolynomialRing(QQ, 'Y'); Y = Py.gen()
+        coeffs = {}
+        for exp, c in res.dict().items():
+            coeffs[exp[1]] = coeffs.get(exp[1], 0) + c
+        return sum(Py(c) * Y ^ k for k, c in coeffs.items())
+
+    roots = []
+    f1 = Hq[0]
+    found = False
+    for f2 in Hq[1:]:
+        res = f1.resultant(f2, gy)
+        if res == 0 or res.is_constant():
+            continue
+        res_x = only_x(res)
+        if res_x.degree() == 0:
+            continue
+        for xv, _ in res_x.roots(ring=QQ):
+            fy = only_y(f1.subs({gx: xv}))
+            if fy.degree() == 0:
+                continue
+            for yv, _ in fy.roots(ring=QQ):
+                roots.append((R(xv), R(yv)))
+                found = True
+        if found:
+            break
+    return roots
+e = 65537
+N = 3333577291839009732612693330613476891341287017491683764014849337158389717338712200133085615150269196268856288361865352673921704626130772582853528604556994221890454520933132803888321775335519781063447756692130742361931522856942232406992357982482263472763363458621836220024977864980600979194500121897419553619426163227
+c = 1277272201928931051067525742142583320131498687502905469530557519241347169899260720694873154669476372724906606385788056536109971768256973988460766527896895880291037980646963981472637862512247195798266373251524526460097881602691641026093728861572872156172787168597410496150253340538386296663073088345799201197096884740
+k = 9352039867057736323
+p = 141728564220215689105745310666761712438508810180329898864435481120368603802944433535439870033233448775648620641750653586896162186017744701345428383181658483867762748650405587002562099473480910200825070136353056453764908432415631471548522147066421239360596574292417840898610873956701534267841521331362184363411
+r1 = 10421792656200324147964684790160875926436411483496860422433732508593789212449544620816674407170998779863336939494663076247759140488927744939619406024905901
+r2 = 8806088830734144089522276896226392806947836111998696180055727048752624989402057411311728398322297424598954586424896296000606209022432442660527640463521679
+leak1 = 4266222222502644630611545246271868348722888987303187402827005454059765428769160822475080050046035916876078546634293907218937483241284454918367519709206766322037148585465519188582916280829212776096606923824120883699251868362915920299645
+leak2 = 1176921186497191878459783787148403806360469809421921990427675048480656171919274113895695842508460760829511824635106692634456334400022597605585661597793889066395539405395254174368285751236344600489419240628821864912762242188289636510706
+
+A1 = leak1 << 244
+A2 = leak2 << 244
+
+PR.<x, y> = PolynomialRing(Zmod(p))
+f = k * (A2 - A1 + y - x) - (r1 - r2) * (A1 + x) * (A2 + y)
+
+res = small_roots(f, (2^244, 2^244), m=1, d=3)
+print("找到根:", res)
+
+for b1, b2 in res:
+    b1 = int(b1)
+    b2 = int(b2)
+    
+    inv = inverse_mod(int(A1) + b1, int(p))
+    m_val = (k * inv - r1) % int(p)
+    
+    flag = long_to_bytes(m_val)
+    print("flag =", flag)
+    break
+解出flag:flag{H4hAHhhHh4_c0pP3r_N07_v1OI3n7_3n0uGh}
+总结：本题难度感觉很大（对于我这个大一小登来说），数学逻辑可以理得清，但是程序实现上感觉很难理解。这里贴上这个改进后的small_root，这是我认为做这道题最大的价值，理解了为什么二元coppersmith在这道题里可以做到，得到了一个改进版的二元small_root（加上了注释）：
+def small_roots(f, bounds, m=1, d=None):
+    """
+    用 Coppersmith 方法求模多项式 f(x,y) ≡ 0 (mod N) 的小根。
+
+    整体思路四步：
+      1) 构造多项式族：每个生成元在真根处都 ≡ 0 (mod N^m)；
+      2) 列缩放 + LLL：把"模 N^m 为 0"升级成"整数上精确为 0"（Howgrave-Graham 引理）；
+      3) 搬到有理数环：结式要求精确的整系数/有理系数，不能在模环里做；
+      4) 结式消元：把二元方程组降成一元方程，求根后再回代。
+
+    参数：
+      f      : Zmod(N) 上的二元多项式，在真根 (x0,y0) 处 ≡ 0 (mod N)
+      bounds : (X, Y)，未知量上界，即 |x0| < X, |y0| < Y
+      m, d   : 格构造参数。m 是模数幂次；d 是每个变量的位移上限（本题 d=3）
+    返回：
+      根列表 [(x0 mod N, y0 mod N), ...]
+    """
+    if not d:
+        d = f.degree()
+    R = f.base_ring()
+    N = R.cardinality()
+
+    # 归一化：把首系数（本题是 xy 项）变成 1，让后续 f^i 的领先项可控。
+    # 这里用 [] 取值而不是 pop()，是为了不破坏 coefficients() 返回的列表。
+    f = f / f.coefficients()[0]
+    # 从 Zmod(N) 提升到 ZZ：LLL 是整数格上的算法，不能在模环里做。
+    f = f.change_ring(ZZ)
+    P = f.parent()
+
+    # ---------- 1) 构造多项式族（格的每一行） ----------
+    # base = N^(m-i) * f^i：
+    #   真根处 f ≡ 0 (mod N)，所以 f^i 贡献 N^i，再乘 N^(m-i)，
+    #   于是每个 base 在真根处都 ≡ 0 (mod N^m)。
+    # 再乘所有位移 x^s y^t（s,t < d），扩大单项式集合，
+    # 给 LLL 提供足够维度去找短向量。
+    G = Sequence([], P)
+    for i in range(m + 1):
+        base = N ^ (m - i) * f ^ i
+        for shifts in itertools.product(range(d), repeat=f.nvariables()):
+            g = base * prod([var ^ s for var, s in zip(f.variables(), shifts)])
+            G.append(g)
+
+    # ---------- 2) 系数矩阵 + 列缩放 + LLL ----------
+    # B 每行是一个 g 的系数，每列是一个单项式 x^a y^b。
+    B, monomials = G.coefficients_monomials()
+    monomials = vector(monomials)
+
+    # 列缩放：单项式 x^a y^b 在根处的量级是 X^a Y^b。
+    # 把该列乘上这个因子后，"行向量长度"才正比于"多项式在根处的取值"。
+    # 不缩放的话，LLL 只会偏爱只含常数项的平凡短行，对求解无用。
+    factors = [monomial(*bounds) for monomial in monomials]
+    for i, factor in enumerate(factors):
+        B.rescale_col(i, factor)
+
+    # LLL：在格中找最短向量。若最短行长度 < N^m / sqrt(n)（Howgrave-Graham），
+    # 它对应的多项式 h 在真根处的取值既是 N^m 的倍数、绝对值又小于 N^m，
+    # 那只能是 0 —— 模方程就此升级为整数上的精确方程。
+    B = B.dense_matrix().LLL()
+
+    # 反缩放：把短向量的系数还原成真实系数，才能去做结式。
+    B = B.change_ring(QQ)
+    for i, factor in enumerate(factors):
+        B.rescale_col(i, 1 / factor)
+
+    # ---------- 3) 取出短向量对应的多项式，统一搬到 QQ 环 ----------
+    # B * monomials 把每行的系数重新组装成多项式。
+    # ZZ 上的多项式不能直接做 resultant，必须放到有理数环 QQ 上。
+    names = P.variable_names()
+    QQxy = PolynomialRing(QQ, names)
+    gx, gy = QQxy.gens()
+
+    def to_qq(h):
+        # h.dict() 的键是指数元组 (a,b)，值是系数；逐项搬到 QQ 环。
+        out = QQxy(0)
+        for exp, c in h.dict().items():
+            term = QQxy(1)
+            for g, e in zip(QQxy.gens(), exp):
+                if e:
+                    term *= g ^ e
+            out += QQ(c) * term
+        return out
+
+    Hq = [to_qq(h) for h in (B * monomials) if h != 0]
+    if len(Hq) < 2:
+        return []   # 短多项式不足两个，无法配对做结式消元
+
+    # ---------- 4) 结式消元：二元 -> 一元 ----------
+    # resultant 返回的仍是二元环元素，但理论上 y 已被消去（指数 ay 应为 0）。
+    # only_x / only_y 把它投影到真正的一元环，便于求根和回代。
+    def only_x(res):
+        Px = PolynomialRing(QQ, 'X'); X = Px.gen()
+        coeffs = {}
+        for exp, c in res.dict().items():
+            coeffs[exp[0]] = coeffs.get(exp[0], 0) + c   # exp=(ax,ay)，ay 应为 0
+        return sum(Px(c) * X ^ k for k, c in coeffs.items())
+
+    def only_y(res):
+        Py = PolynomialRing(QQ, 'Y'); Y = Py.gen()
+        coeffs = {}
+        for exp, c in res.dict().items():
+            coeffs[exp[1]] = coeffs.get(exp[1], 0) + c
+        return sum(Py(c) * Y ^ k for k, c in coeffs.items())
+
+    roots = []
+    f1 = Hq[0]        # 固定第一个短多项式，依次与其余的配对
+    found = False
+    for f2 in Hq[1:]:
+        # 结式原理：存在 A·f1 + B·f2 = Res_y(f1,f2) = R(x)，只含 x。
+        # 真根处 f1=f2=0，故 R(x0)=0 —— x0 一定是这个一元多项式的根。
+        res = f1.resultant(f2, gy)
+
+        # res==0：两式有公共因子，消元失败；常数：不含根的信息。
+        if res == 0 or res.is_constant():
+            continue
+        res_x = only_x(res)
+        if res_x.degree() == 0:
+            continue
+
+        # x0 是被截掉的低位，为整数，必然出现在有理根里。
+        for xv, _ in res_x.roots(ring=QQ):
+            # 回代：把 xv 代入 f1，得到关于 y 的一元方程，解出 yv。
+            # 这一步顺带过滤伪根——伪根处回代通常解不出合理的 y。
+            fy = only_y(f1.subs({gx: xv}))
+            if fy.degree() == 0:
+                continue
+            for yv, _ in fy.roots(ring=QQ):
+                # 转回 Zmod(N)，交给外层回代求 m 并验证 flag。
+                roots.append((R(xv), R(yv)))
+                found = True
+        if found:
+            break         # 找到一组就够，不必再试其余配对
+return roots
+注意一下这个small_root函数的适用范围：这是二元、模数任意（可合数）、首系数可逆、整数小根的 Coppersmith 求解器；核心限制是变量数必须为 2，以及两个根的界之积 X·Y 要小于 √N。（这道题是根号p，而且首一多项式系数必须是可逆的，与p互素的。）
+
+
