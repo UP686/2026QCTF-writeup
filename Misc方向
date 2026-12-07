@@ -1,0 +1,766 @@
+1.斯贝家族
+题目类型：Misc
+出题人：sonh
+考点：Base编码
+题目信息：给出了一段密文：SEE0RU9UQkxGUkxXRTNTWk9NN0dTWVJOTk5GVktSM1lLVTNGT1hSSU1NNVZNNEQ1S0pFVU1ZVFVHNVdFQ0taRVBCSVhBVzNLTkVXV1dTRE5PTldFMjQzREpCTlQ2NkNDTk5DVFNLQ0RLTkVFQTNDSEs1UERLUExMS1pWRU82VEtKQldWR00zU0VaS1VJUzJOSVFVQ1dNTDJNNUZUV1NDTUtFVlVFPT09
+要解出明文。
+做题过程：首先识别到了末尾的PT09，这对应的是等号被base64编码后的结果，于是果断进行base64解码，得到：HA4EOTBLFRLWE3SZOM7GSYRNNNFVKR3YKU3FOXRIMM5VM4D5KJEUMYTUG5WECKZEPBIXAW3KNEWWWSDNONWE243DJBNT66CCNNCTSKCDKNEEA3CHK5PDKPLLKZVEO6TKJBWVGM3SEZKUIS2NIQUCWML2M5FTWSCMKEVUE===注意到有三个等号，而且这一窜字符长度是8的倍数，且只有大写字母，所以敲定是base32编码。进行base32解码，得到：88GL+,WbnYs>ib-kKUGxU6W^(c;Vp}RIFbt7lA+$xQp[ji-kHmslMscH[?xBkE9(CSH@lGW^5=kVjGzjHmS3r&UDKMD(+1zgK;HLQ+B。说实话，看到这一窜字符的时候，我是很疑惑的，因为有+，>,.,}等一些特殊字符。所以一定是编码表含有这些的编码。可能是base85,base91,base92。尝试了之后，发现base92解码可以得到下面正确的flag:
+?CTF{1mpr3$$1v3_$k111$_w17h_84$3_3nc0d1ng._3nj0y_7h3_ch4113ng3,_4nd_83$7_0ph_1uck!}
+
+2. 新消息
+题目信息：一个pdf，上面似乎是乱码。
+¡H¢Ñ¢â¢Ô¡a¢Ü¢²£@¡Ä¢å¢¯¢ú
+１ｄ＿０ｆ＿３ｎｃ
+£°£ä£±£î£ç£ó£ý
+做题过程：第二个最明显是什么，应该是1d_0f_3nc。
+接下来是破解第一段和第三段编码了。这看起来像是Latin，应该是某种中文编码被Latin误读了。
+将这些错误的编码丢进cyberchef，在cyberchef版本（Version 10.5.2 - Sponsored by DEF24.com）里面，
+取to hex，再取from hex，因为是被Latin1误读了，所以在output面板，把raw bytes改成Big5/GBK等中文编码.尝试后发现，第一段密文是big5，第三段密文是GBK。
+组合：flag:?CTF{N3w_W0r1d_0f_3nc0d1ngs}
+总结：看到 ¡ ¢ £ 等 U+00A1~U+00FE 的 Latin-1 字符成对出现，不要当乱码、也不要猜英文——它大概率是中文双字节编码被 Latin-1 误读。处理顺序：丢进cyberchef,选择to hex、From hex → 在output面板依次试 big5/gbk/gb18030/gb2312 → 出来多为全角 → 再全角转半角（一般是搜Unicode全角转半角）。
+为什么要全角转半角？因为flag的文字可能会比较长，且用的黑客语，容易打错字（特别是l和1，还有0和O(大写o，所以尽量用全角转半角）
+
+
+3.练起来——图片推断地点题
+一、题目信息
+题目给出一张图片，其中包含一个很明显的俄式建筑。题目描述如下：
+「最适合练习***的地方，就在今年初夏！随手拍了张照片，似乎透露出了一些有趣的信息。」
+需要回答三个问题：
+• 照片拍摄所在市
+• 照片主要拍摄的地点
+• 当天活动的终点
+三个答案使用 _ 拼接得到 flag。
+三、初步推断
+由于图片中有明显的俄式建筑风格，首先联想到最接近俄罗斯的黑龙江省。但进一步观察后发现，哈尔滨作为黑龙江省省会，同样拥有大量俄式建筑，因此需要更精确地定位。
+四、做题过程
+第一步：图片搜索定位城市
+将图片喂给百度搜图进行反向图片搜索。搜索结果提示这些建筑最有可能出现在哈尔滨市，初步确定拍摄城市为哈尔滨。
+第二步：识别活动类型
+放大图片仔细观察后，发现这是一个徒步活动的场景。利用百度搜索「今年初夏 哈尔滨市 徒步活动」，找到了对应的活动——「哈尔滨银行杯万人徒步嘉年华」。
+第三步：验证与纠错
+对比图片中远处牌子的样式与搜索结果，发现完全吻合，由此推断当天活动的终点是哈尔滨大剧院。
+接着注意到图片中牌子写着「防洪纪念塔广场」，尝试将其作为主要拍摄地点提交，但反复修改 flag 样式（如将「哈尔滨」改为「哈尔滨市」等）均不成功，说明找错了地点。
+第四步：抓住关键词突破
+重新审视题目，抓住了关键词——「变更」。意识到牌子上的地点应该是这次徒步活动的「原定起点」，而非当前起点。于是搜索第21届该徒步活动的历史信息，发现以前的起点在人民广场。
+最终提交 flag：
+?CTF{哈尔滨市_人民广场_哈尔滨大剧院}
+成功破解题目！
+五、总结
+1. 题目本质与考点
+这道题属于 CTF 中「图片推断地点」类题目，核心考点是利用图片中的视觉线索（建筑风格、标识牌文字、活动信息）结合搜索引擎进行地理定位。难点不在于技术操作，而在于观察力、信息提取能力和搜索策略——能否从一张照片中提取出足够多的有效线索，并善用工具逐一验证。
+2. 解题方法论
+针对这类猜地点的题目，可以总结出一套通用的解题流程：
+• 第一步：观察图片中的建筑样式，初步判断地理区域（如俄式建筑→东北/黑龙江）。
+• 第二步：利用百度搜图等反向图片搜索工具，缩小范围至具体城市。
+• 第三步：放大图片细节，提取文字信息（如活动名称、地标名称、车牌号、LOGO 等）。
+• 第四步：结合时间线索（如「今年初夏」），用关键词搜索匹配具体事件和地点。
+• 第五步：如果首次提交失败，仔细回看题目关键词（如「变更」），重新审视线索的含义。
+3. 关键线索与工具
+本题中起到关键作用的线索和使用的工具如下：
+• 俄式建筑风格 → 指向哈尔滨（而非黑龙江其他城市）。
+• 百度搜图 → 确认建筑位于哈尔滨。
+• 活动名称「哈尔滨银行杯万人徒步嘉年华」→ 锁定具体事件，找到终点（哈尔滨大剧院）。
+• 牌子文字「防洪纪念塔广场」→ 初始误判为拍摄地点，后经关键词「变更」提示，意识到是「原定起点」→ 搜索历史信息找到人民广场。
+• 常用工具：百度搜图、百度卫星地图、百度地图、维基百科/百度百科（查地标历史）、搜索引擎进阶语法（限定时间范围搜索）。
+4. 踩坑经验
+在解题过程中踩过的坑同样值得记录：
+• 不要急于提交：第一次用「防洪纪念塔广场」作为拍摄地点提交失败后，不应该反复尝试修改 flag 格式，而应该回到题目重新审视线索。
+• 注意关键词的隐含含义：题目中的「变更」二字是解题的关键转折，提示我们要找的是「原来的起点」而非「现在的起点」。这类文字游戏在 CTF 题目中很常见。
+• 历史信息同样重要：有些线索不会出现在当前信息中，需要通过搜索历史版本、旧新闻等方式获取。
+5. 可复用经验
+这道题的方法论可以推广到类似的地理定位类 CTF 题目中：
+• 注意照片中的车牌可以判断省份，明显的 LOGO 标志可以判断品牌或机构。
+• 标识牌给的信息往往是最直接的线索（如本题的「防洪纪念塔广场」和徒步活动名称）。类似地，在 moectf 的 starwalking 旅程 level3 中，M13 机场牌经过搜索可知只有西安咸阳机场才有此标志牌，也是同样的思路。
+• 养成「观察→搜索→验证→纠错→再搜索」的循环习惯，逐步排除错误地点，最终锁定正确答案。
+• 善用搜索引擎的高级语法，如限定时间范围（「2024年 初夏 哈尔滨 徒步」）、限定网站（「site:gov.cn 哈尔滨 徒步」）等，可以提高搜索效率。
+
+
+
+
+
+4.ezfilter解题笔记
+题目信息概括：一个藏了flag的服务器，有1024个txt文件，需要找到其中一个真的flag文件。服务器会随机选择一个编号藏flag，然后需要不断访问http://8000-a03879a3-0e8d-441c-ac62-78f1053d7ee8.challenge.ctfplus.cn/probe?lo=30&hi=32（示例），通过题目给的公式缩小范围得到真正的flag文本。
+题目：ez-filter -- Filter the flag
+
+一个文件目录里有 1024 个文本文件，编号 0 到 1023。
+每个文件形如 QCTF{<guid>}，但只有一个是真 flag。
+
+接口
+----
+GET /
+    本帮助。
+
+GET /probe?lo=<int>&hi=<int>
+    询问闭区间 [lo, hi]。回答三种状态之一：
+
+      hot    flag 的编号落在区间中部
+      warm   flag 的编号在区间内，但不在中部
+      cold   flag 的编号不在区间内
+
+    可以通过以下公式，计算出中部对应的区间：
+
+        length = hi - lo + 1
+        mid    = lo + length // 2
+        half   = (length - 1) // 4
+        middle = [mid - half, mid + half]
+
+    即便如此，flag 的具体位置依然是未知的，需要从结果寻找。
+
+GET /entry?index=<int>
+    取回某个编号的文本内容。index 必须在 0 到 1023 之间。
+
+限流与 challenge
+-----------------
+某些请求会被要求先过一道 challenge。这没有固定节奏，取决于你已经用掉多少额度；
+额度耗尽时接口返回 401，并在响应里附上 challenge：
+
+  {
+    "algorithm": "sha256",
+    "separator": "-",
+    "pick": 5,
+    "words": [...],
+    "target": "..."
+  }
+
+从 words 里挑出恰好 pick 个互不相同的单词（每个最多用一次），任意顺序用 separator
+连起来，使得该字符串的 algorithm 摘要等于 target。解出之后把答案放进请求头：
+
+    X-EZ-Auth: <你拼出来的字符串>
+
+带上正确的头重发同一个请求即可通过，并解锁一些额度。答案错了会返回 403。
+
+
+解题过程：本人先尝试了全部，0-1023，得到
+{
+  "result": "warm",
+  "lo": 0,
+  "hi": 1023,
+  "length": 1024
+}
+解出warm，所以不在中部，根据公式计算：mid=0+1024//2=512,half=1023//4=255,middle={257,767]，flag不在此区间。于是本人再试试0-100，弄出是hot,flag编号就在中间，按照公式算得middle=[25,75].接着再尝试[25,75],发现需要解决挑战：
+"error": "challenge_required",
+  "message": "额度用完了。先解 challenge：把答案放进 X-EZ-Auth 请求头，然后重发同一个请求。",
+  "auth_header": "X-EZ-Auth",
+  "challenge": {
+    "id": "ebf313a7659c3c42",
+    "algorithm": "md5",
+    "separator": "-",
+    "pick": 5,
+    "word_count": 16,
+    "words": [
+      "skoizdyl",
+      "brashyung",
+      "zhoanbliam",
+      "neestflyst",
+      "frungpria",
+      "steemshoam",
+      "toazspod",
+      "snokiangpai",
+      "jaibskobsal",
+      "castgroud",
+      "crytkrooz",
+      "huemueb",
+      "fizead",
+      "shoishkeeg",
+      "foimsmaim",
+      "skaimyul"
+    ],
+    "target": "828b0d40a6562738ab8713a2cb5e7631",
+    "rule": "Join exactly 5 distinct words from `words` with `-` (any order, each word at most once). The md5 hex digest of that string, lower case, must equal `target`."
+  }      
+大概意思是把给的这些单词5个5个全排列，然后转化为MD5，比对MD5的值。对此，本人写了一个脚本：
+import hashlib
+from itertools import combinations, permutations
+
+# 服务器返回的16个候选单词
+words = [
+    "skoizdyl", "brashyung", "zhoanbliam", "neestflyst",
+    "frungpria", "steemshoam", "toazspod", "snokiangpai",
+    "jaibskobsal", "castgroud", "crytkrooz", "huemueb",
+    "fizead", "shoishkeeg", "foimsmaim", "skaimyul"
+]
+
+# 目标哈希值（需要匹配的结果）
+target = "828b0d40a6562738ab8713a2cb5e7631"
+
+# 单词之间的连接符
+sep = "-"
+
+# 从16个单词中选出5个的所有组合（不考虑顺序）
+for combo in combinations(words, 5):
+    # 对选出的5个单词进行全排列（考虑顺序）
+    for perm in permutations(combo):
+        # 用 "-" 将5个单词拼接成一个字符串
+        s = sep.join(perm)
+        # 计算拼接字符串的 MD5 哈希值，并与目标值比较
+        if hashlib.md5(s.encode()).hexdigest() == target:
+            print("找到:", s)
+            exit()  
+得到答案后，再去控制台写：fetch("http://8000-a03879a3-0e8d-441c-ac62-78f1053d7ee8.challenge.ctfplus.cn/probe?lo=25&hi=75", {
+  headers: { "X-EZ-Auth": "jaibskobsal-foimsmaim-brashyung-zhoanbliam-shoishkeeg" }
+}).then(r => r.json()).then(d => console.log(d));
+通过挑战，得到warm.说明不在中间区间[38,62]
+下一步，本人尝试[25,37],hot。算出[28,34]
+接着再[28,34]显示额度用完了。下一个是sha256:{
+  "error": "challenge_required",
+  "message": "额度用完了。先解 challenge：把答案放进 X-EZ-Auth 请求头，然后重发同一个请求。",
+  "auth_header": "X-EZ-Auth",
+  "challenge": {
+    "id": "642c78a1aa51da7b",
+    "algorithm": "sha256",
+    "separator": "-",
+    "pick": 5,
+    "word_count": 16,
+    "words": [
+      "triaxkeam",
+      "woopcluep",
+      "shygchous",
+      "shakros",
+      "smaipriack",
+      "tusspuash",
+      "spoackcraug",
+      "mishsciack",
+      "thoiznauck",
+      "piostri",
+      "traigsloop",
+      "quiashvaud",
+      "scirgruatsox",
+      "chuazjym",
+      "nasnoos",
+      "neadyues"
+    ],
+    "target": "259992314e8b4fef9816b0f66b0a46d3a4c09c4303ba1ef093f2e87b24bcedb2",
+    "rule": "Join exactly 5 distinct words from `words` with `-` (any order, each word at most once). The sha256 hex digest of that string, lower case, must equal `target`."
+  }
+}将刚才的脚本上的单词和目标字符换掉，还有md5换成sha256即可，解答正确，再进行下一步过滤。接着尝试了两次这样缩小范围，最终http://8000-a03879a3-0e8d-441c-ac62-78f1053d7ee8.challenge.ctfplus.cn/entry?index=32得到32号文本就是真flag。
+总结：本题是一个很典型的过滤器题目，过滤出flag。需要根据题目给的公式不断去缩小范围，尝试后解出flag。
+
+
+
+5.被揉坏的芙芙
+出题人：玫幽倩
+方向：misc
+考点：CRC32爆破修复图片
+解题过程：刚开始拿到图片，出题人给了一窜神秘字符051F503E，这个很明显是CRC32，这个是不知道要改什么。于是我先去kali那里翻一翻这张图片的头
+xxd fu.png | head -5
+00000000: 8950 4e47 0d0a 1a0a 0000 000d 4948 4452  .PNG........IHDR
+00000010: 0000 0090 0000 05f4 0806 0000 0000 0000  ................
+00000020: 0000 0000 0173 5247 4200 aece 1ce9 0000  .....sRGB.......
+00000030: 0004 6741 4d41 0000 b18f 0bfc 6105 0000  ..gAMA......a...
+00000040: 0009 7048 5973 0000 1625 0000 1625 0149  ..pHYs...%...%.I
+
+
+00000010: 0000 0090 0000 05f4 0806 0000 0000 0000       
+宽度：00 00 00 90 = 144
+高度：00 00 05 F4 = 1524
+宽度异常，怀疑宽度被改了。（从出题人说的被挤扁了也可以推断）这道题是属于简单题，一般而言出题人不会让我们在简单题上面爆破1亿次CRC32，所以这里我觉得高度可能没问题，于是先只改宽度试一试，然后我结合kali给出的信息，写了下面这个CRC32爆破脚本：
+import zlib, struct
+
+with open("fu.png", "rb") as f:
+    data = f.read()
+
+target_crc = 0x051F503E          # 出题人给的 CRC
+fixed_part = data[0x14:0x1D]     # 高度 + 后面5字节
+for w in range(1, 10000):
+    payload = struct.pack(">I", w) + fixed_part
+    crc = zlib.crc32(b"IHDR" + payload) & 0xFFFFFFFF
+    if crc == target_crc:
+        print(f"找到! width = {w} (0x{w:x})")
+        break
+else:
+    print("未找到")找到宽度：2560
+然后接着：
+import struct, zlib
+
+with open("fu.png", "rb") as f:
+    data = bytearray(f.read())
+
+# 恢复宽度 2560
+data[0x10:0x14] = struct.pack(">I", 2560)   #宽度的位置
+# 重算 IHDR CRC
+ihdr_payload = bytes(data[0x0C:0x0C + 17])
+data[0x1D:0x21] = struct.pack(">I", zlib.crc32(ihdr_payload) & 0xFFFFFFFF)
+with open("fixed_fu.png", "wb") as out:
+    out.write(data)
+print("done")
+然后成功恢复芙芙图片。
+总结：
+IDHR的分布：
+HDR 块在文件里的布局
+PNG 文件开头是 8 字节签名，然后第一个块就是 IHDR：
+偏移        内容              长度
+─────────────────────────────────────
+0x00-0x07   PNG 签名           8 字节
+0x08-0x0B   块长度 = 0x0000000D  4 字节（IHDR 数据区固定 13 字节）
+0x0C-0x0F   块类型 = "IHDR"     4 字节
+0x10-0x13   宽度 (Width)       4 字节   
+0x14-0x17   高度 (Height)      4 字节   
+0x18        位深 (Bit depth)   1 字节
+0x19        颜色类型           1 字节
+0x1A        压缩方法           1 字节
+0x1B        滤波方法           1 字节
+0x1C        隔行方法           1 字节
+0x1D-0x20   CRC32             4 字节   ← 出题人留下的校验值
+遇上这种题，要先看文件头是什么，文件头可以看出宽高等信息，这里推测出宽度被改了。如果宽度被改，可以尝试CRC32爆破
+import zlib, struct
+with open("fu.png", "rb") as f:
+    data = f.read()
+target_crc = 0x051F503E          # 出题人给的 CRC
+fixed_part = data[0x14:0x1D]     # 高度 + 后面5字节
+for w in range(1, 10000):
+    payload = struct.pack(">I", w) + fixed_part
+    crc = zlib.crc32(b"IHDR" + payload) & 0xFFFFFFFF
+    if crc == target_crc:
+        print(f"找到! width = {w} (0x{w:x})")
+        break
+else:
+    print("未找到")找到宽度：2560   这个脚本是通用的，不同题只需要改数据即可（宽高都被改就比较麻烦，就需要多层循环，或者出题人给出了更多的信息：通常是利用比例，给出了两个值）
+高度被改的话，那就把0x10-0x13改成0x14-0x17。把w改成h即可。再去十六进制编辑器或者用脚本修复：
+data[0x10:0x14] = struct.pack(">I", 2560)   #宽度的位置
+# 重算 IHDR CRC
+ihdr_payload = bytes(data[0x0C:0x0C + 17])
+data[0x1D:0x21] = struct.pack(">I", zlib.crc32(ihdr_payload) & 0xFFFFFFFF)
+with open("fixed_fu.png", "wb") as out:
+    out.write(data)
+print("done")
+
+
+
+
+
+
+6.magic：Base64 套 Morse
+Flag：flag{M0RS3_4FT3R_B64_1N_LSB}
+一、题目信息
+题型	Misc / 图片隐写
+工具	stegsolve、Base64 解码器、摩斯电码在线解码器
+附件	magic.png
+二、解题过程
+步骤 1：检查文件头，排除压缩包伪装
+按照常规习惯，首先用 Python 读取文件前 8 个字节，确认 magic.png 是否为改后缀伪装成图片的压缩包。
+with open(r"C:\Users\Administrator\Desktop\magic.png", "rb") as f:
+    print(f.read(8).hex())
+输出为 89504E470D0A1A0A，是标准 PNG 文件头，说明附件确为正常图片，可排除改后缀伪装。
+步骤 2：用 stegsolve 排查 LSB 隐写
+确认是正常 PNG 后，将图片导入 stegsolve，逐个颜色通道翻检最低位（LSB），在其中翻出一串非常可疑的 Base64 字符串。
+步骤 3：Base64 解码得到分组 0/1 串
+将上述 Base64 字符串解码后，得到的并非可读文本，而是一串按空格分组的 0、1 序列：
+11 11111 010 000 00011 001101 00001 0010 1 00011 010 001101
+1000 10000 00001 001101 01111 10 001101 0100 000 1000
+步骤 4：识别为摩斯电码并解码
+起初尝试直接按二进制、八进制、ASCII 逐位转换，结果均为乱码，说明它不能按定长数值编码来解。
+查阅资料后注意到：0/1 且带空格的编码还可能是摩斯电码——摩斯虽习惯用“点、划”表示，但用 0、1 代替点划是常见变体，
+且其分组长度本就不固定，与本串“每段位数各不相同”的特征吻合。据此将 0 视为点、1 视为划，连同空格分组一起送入在线摩斯解码器。
+步骤 5：确认 flag
+解码得到一串可读字符。其中内容仅由大写字母、数字与下划线混排，符合出题人对 flag 的格式要求，据此判定为正确答案，按格式包上 flag 即可提交：
+flag{M0RS3_4FT3R_B64_1N_LSB}
+
+
+7.ezico 解题 Writeup
+CTF · 隐写方向 · 图标容器拆分 + LSB 隐写
+
+一、题目信息
+项目	内容
+题目名称	ezico
+题目信息	动态环境，题目附件为一张图标文件（.ico）。
+题目附件	一张 .ico 图标
+题目考点	ICO 图标隐写（容器拆分 + LSB 隐写）
+
+Flag    QCTF{c1685e48-4e64-40e9-b5f9-3e771d01ae4d}
+二、解题过程
+首先下载题目给出的图标文件。查看文件属性，大小约为 150KB，属正常范围，未见明显异常。
+随后将文件导入 Kali Linux，使用 binwalk 进行结构分析，发现该 .ico 文件内实际封装了六张不同尺寸的子图——这是 ICO 容器的正常特性，但也提示需要逐一检查每张子图。
+接着通过在线工具（搜索“ico 提取 png”）将六张子图完整导出为 PNG 文件。导出后再次检查各图片属性，并尝试用记事本打开查看，均无异常明文。
+据此判断 flag 很可能采用像素隐写，遂使用 StegSolve 对图片进行 LSB 分析，最终在尺寸最大的一张图片中读取到了隐藏的 flag。
+四、踩坑记录
+1.下载图标时浏览器会进行安全拦截，需按 Ctrl+J 打开下载页，手动选择“保留文件”才能拿到原始附件。
+2.一开始直接把 .ico 图标放入 StegSolve 分析，无法读取——因为隐写数据藏在拆分后的子图里，必须先用 binwalk 确认结构、再把子图分离出来，才能进入隐写分析环节。
+五、思路总结
+本题的本质是“剥洋葱”——先把外层容器拆开，再对内部图片逐层排查。今后遇到图标类隐写题，可按以下流程处理：
+3.先看文件属性，判断大小是否异常；
+4.用 StegSolve 初步查看，若无收获则用 binwalk 分析容器内是否封装了子图或其他隐藏信息；
+5.依据 binwalk 结果选择合适的分离工具，把内部图片完整导出；
+6.优先分析占空间最大的那张子图，因为它的像素数量最多、可隐藏的数据量也最大；
+7.对分离出的图片重复“看属性 → StegSolve / LSB”的流程，通常就能找到 flag。
+
+
+8.Web3交互题解题wp
+题目类型：misc
+出题人：Yolo
+考点：web3的构成。
+解题过程：题目给了两个网址：打开下面的网址，得到：{"service":"chainforge-rpc-filter","note":"HTTP JSON-RPC endpoint. Send POST requests with a JSON-RPC payload."}。这条信息传递的信息是：这个RPC地址是标准的以太坊JSON-RPC入口，只可以接受http POST请求，请求体必须是JSON-RPC格式。再打开上面那个网址，得到了一些关键信息：
+RPC URL
+31337
+http://8545-e5d0b4ae-5bea-498b-868b-6a0360773c8a.challenge.ctfplus.cn/
+
+CHALLENGE CONTRACT
+0x555a0786966c69677D1D7dA9ce004EA7D29534d4
+
+PLAYER KEY
+LOCAL ONLY
+687e2796782076e4f6bb502a475de96e3c13663031c734e5af540a49dc9903b9
+
+STARTING BALANCE
+1 ETH
+
+RPC 地址已根据当前访问地址推导（策略：ctfplus）。
+
+PING RPC
+下载合约源码 (.zip)
+这里给了很多信息，给了URL（我要访问的节点）：http://8545-e5d0b4ae-5bea-498b-868b-6a0360773c8a.challenge.ctfplus.cn/，私钥：687e2796782076e4f6bb502a475de96e3c13663031c734e5af540a49dc9903b9，合约地址：0x555a0786966c69677D1D7dA9ce004EA7D29534d4
+注意到下面有一个合约源码，用VScode打开，得到：
+// SPDX-License-Identifier: MIT
+pragma solidity ^0.8.24;
+
+contract Welcome {
+    string internal constant PASSWORD = "welcome_to_?ctf2026";
+
+    bool internal _solved;
+    uint256 public helloCount;
+
+    event Hello(address indexed player);
+
+    function sayHello(string calldata word) external {
+        require(
+            keccak256(bytes(word)) == keccak256(bytes(PASSWORD)),
+            "Welcome: wrong word"
+        );
+
+        _solved = true;
+        helloCount += 1;
+
+        emit Hello(msg.sender);
+    }
+
+    function solved() external view returns (bool) {
+        return _solved;
+    }
+}
+这个合约源码大致意思是：我向它发出welcome_to_?ctf2026后，它会把我输入的密码和正确的密码转成keccak256 哈希，对比一下看看对不对。如果对，那么就会成功触发合约，达成交易（当然题目说那个ETH 1没什么用，就不管它）达到题目说的say hello的目的，如果不对，那么就会返回wrong word。如果密码正确，那_solve函数就会变成True,再回网站点一下那个通关检查，就会出flag。
+注意到这个源码有三个函数，我个人喜欢用python解题，然后在python里，需要把ABI写进去。发现源码里有：1.sayHello函数，翻译一下源码可得到：
+"type": "function"：它是一个函数；
+"name": "sayHello"：函数名；
+"inputs"：参数列表，这里只有一个 string word；
+"stateMutability": "nonpayable"：它会改状态，但不收 ETH（题目并没有写收费，这里就是nonpayable）；
+"outputs": []：没有返回值。
+2.solved函数
+"name": "solved"；
+"inputs": []：没有参数；
+"outputs": [{"type": "bool"}]：返回一个 bool；
+"stateMutability": "view"：只读，不改链上状态。
+于是本人构造了这样的python脚本里的ABI
+abi = [
+    {
+        "inputs": [
+            {"internalType": "string", "name": "word", "type": "string"}
+        ],
+        "name": "sayHello",
+        "stateMutability": "nonpayable",
+        "type": "function"
+    },
+    {
+        "inputs": [],
+        "name": "solved",
+        "outputs": [
+            {"type": "bool"}
+        ],
+        "stateMutability": "view",
+        "type": "function"
+    }
+]  注：python里写ABI要用[]
+这些重要的参数全部都拿到了，然后我就可以构造链路了：
+1.首先拿到合约对象：c = w3.eth.contract(address=Web3.to_checksum_address(CONTRACT), abi=abi)，这个address=Web3.to_checksum_address(CONTRACT)是以太网的地址校验规范把地址转为校验和格式。这个abi=abi是复制，把我上面写的abi调用起来。
+2.然后，我就需要构造交易：
+tx = c.functions.sayHello("welcome_to_?ctf2026").build_transaction({
+    "from": acc.address,
+    "nonce": w3.eth.get_transaction_count(acc.address),
+    "gas": 2000000,
+    "gasPrice": w3.eth.gas_price,
+    "chainId": 31337,
+})
+from是去找合约地址
+nonce: w3.eth.get_transaction_count(acc.address)从账户上拿钱，只不过这里不需要，就是0
+gas: 2000000:       我愿意这笔交易消耗的最大计算量单位。
+gasPrice:  每一个gas我愿意付多少单价
+chainId': 31337      链ID
+3.进行签名：signed = acc.sign_transaction(tx)
+4.发送这笔交易：h = w3.eth.send_raw_transaction(signed.raw_transaction)
+5.最终写了这样一个程序：
+from web3 import Web3
+
+RPC       = "http://8545-e5d0b4ae-5bea-498b-868b-6a0360773c8a.challenge.ctfplus.cn/"
+PK        = "687e2796782076e4f6bb502a475de96e3c13663031c734e5af540a49dc9903b9"
+CONTRACT  = "0x555a0786966c69677D1D7dA9ce004EA7D29534d4"
+
+w3  = Web3(Web3.HTTPProvider(RPC))
+acc = w3.eth.account.from_key(PK)
+print("chain id:", w3.eth.chain_id)
+print("address :", acc.address)
+print("balance :", w3.eth.get_balance(acc.address) / 1e18, "ETH")
+
+abi = [{"inputs":[{"internalType":"string","name":"word","type":"string"}],
+        "name":"sayHello","stateMutability":"nonpayable","type":"function"},
+       {"inputs":[],"name":"solved","outputs":[{"type":"bool"}],
+        "stateMutability":"view","type":"function"}]
+c = w3.eth.contract(address=Web3.to_checksum_address(CONTRACT), abi=abi)
+
+tx = c.functions.sayHello("welcome_to_?ctf2026").build_transaction({
+    "from": acc.address,
+    "nonce": w3.eth.get_transaction_count(acc.address),
+    "gas": 2000000,
+    "gasPrice": w3.eth.gas_price,
+    "chainId": 31337,
+})
+signed = acc.sign_transaction(tx)
+h = w3.eth.send_raw_transaction(signed.raw_transaction)
+（网络质量不好上面的代码可能会报错，但不影响上链）成功上链，然后回去点那个钩，通关，得到flag
+补充一下，其实本题有三个函数，不过有用的函数就sayHello和_solve，就不调用剩下的那个helloCount了。
+总结：本题是一个web3的上链流程，也就是为什么这道题叫做“上链！走起！”我的这个脚本是走了这个流程：钱包连上链（注意写好地址）——进行签名（证明是本人）——发给节点（也就是那个URL）——等待打包（sayHello校验，验证成功后_solved=True）——完成交易（也就是跟这个服务器说hello了，说了flag就出来了）
+这里总结一下web3的解题脚本构成（通用骨架）
+from web3 import Web3
+RPC = "http://8545-xxxx.challenge.ctfplus.cn/ #URL节点地址
+PK = ""  #私钥
+CONTRACT = ""  # 合约地址
+
+#填合约的 ABI（仅需填要用的函数即可）
+abi = [
+    {
+        "inputs": [{"internalType": "string", "name": "word", "type": "string"}],
+        "name": "sayHello",
+        "stateMutability": "nonpayable",
+        "type": "function"
+    },
+    {
+        "inputs": [],
+        "name": "solved",
+        "outputs": [{"type": "bool"}],
+        "stateMutability": "view",
+        "type": "function"
+    }
+]
+
+#连接链上节点
+w3 = Web3(Web3.HTTPProvider(RPC))
+print("连接状态:", w3.is_connected())  #可以用print检查，当然也可以不写的
+# 4. 导入钱包
+acc = w3.eth.account.from_key(PK)
+print("地址:", acc.address)
+# 5. 拿到合约对象
+c = w3.eth.contract(address=Web3.to_checksum_address(CONTRACT), abi=abi)
+
+
+# 7. 构造交易：调用 sayHello 并传入密码
+tx = c.functions.sayHello("welcome_to_?ctf2026").build_transaction({
+    "from": acc.address,
+    "nonce": w3.eth.get_transaction_count(acc.address),
+    "gas": 2000000,
+    "gasPrice": w3.eth.gas_price,
+    "chainId": w3.eth.chain_id,  # 自动获取链 ID
+})
+
+# 8. 签名并发送
+signed = acc.sign_transaction(tx)
+h = w3.eth.send_raw_transaction(signed.raw_transaction)
+print("交易哈希:", h.hex())
+
+# 9. 等待交易确认
+receipt = w3.eth.wait_for_transaction_receipt(h)
+print("交易状态:", receipt.status)  # 1 代表成功
+
+# 10. 最后再检查一下（可不做）
+print("解题后 solved =", c.functions.solved().call())
+
+感言：复盘这个真挺花时间的，不过也挺好玩的。
+
+
+
+
+
+
+
+
+
+
+
+
+
+9.零
+出题人：Yolo
+方向：misc
+考点：LSB 最低位隐写，binwalk 分离
+解题过程：看到这种图，我会马上打开属性看一看，单位居然是 MB，说明里面肯定藏了一
+些别的东西（正常来说，图片的单位是 KB。）于是打开 kali，进行 binwalk，得到了一个 flag.txt，
+不过只有后半段。说明方向对了。接着第二步，我当时想到的是 zsteg，看看有没有最低位
+隐写。结果我的猜测是对的，就是有。最终得到 flag:QCTF{W3lc0me_T0_CTF2026_H@ve_Funn!}
+总结：这道题算是我做的最快的一道题了。但是这也告诉我面对 png 用什么思路：1.看图片
+大小，如果大小异常说明藏了别的东西（大部分）。2.LSB 最低位（很常考），有时候隐藏的
+是用 base64 编码过的明文（magic.png）。3.strings/exiftool 组合拳（据说服务器很干净）。4. 如果是非常大（高达 21.1MB），且有两张图，可能是藏了磁盘（丢失的芙芙）
+
+
+
+10.题目：丢失的芙芙
+类型：misc
+出题人：玫幽倩
+考点：raid5恢复受损盘
+题目信息：我们师徒三人！对战你们师徒三人！
+
+欸芙芙老师呢？？？
+
+没关系没关系，芙芙老师教过，我们三个如果只有一个走丢都可以找回来的啦，她给我们已经留下了raid5魔法啦！
+题目附件：两张图片（大小很不对劲，21.1MB，说明图里面肯定有猫腻）
+很明显，考点是raid5,。本人先去学习了一下raid5恢复受损盘的原理：把数据拆成块分散写到多块盘上，同时把校验块也分散放在不同盘上，这样坏任意一块盘时，能用剩下的盘和校验块把数据算回来。所以题目给了两张图，因为需要把第三张图给复原出来。顺便学习到，做这种一般用pngcheck，可以检测到后面有没有带数据。
+检测结果（kali linux的pngcheck）：zlib warning:  different version (expected 1.3.1, using 1.3.2)
+
+File: third.png (21079467 bytes)
+  chunk IHDR at offset 0x0000c, length 13
+    426 x 606 image, 24-bit RGB, non-interlaced
+  chunk pHYs at offset 0x00025, length 9: 5669x5669 pixels/meter (144 dpi)
+  chunk tEXt at offset 0x0003a, length 17, keyword: Software
+  chunk tEXt at offset 0x00057, length 23, keyword: User Comment
+  chunk IDAT at offset 0x0007a, length 8192
+    zlib: deflated, 32K window, default compression
+  chunk IDAT at offset 0x02086, length 8192
+  chunk IDAT at offset 0x04092, length 8192
+  chunk IDAT at offset 0x0609e, length 8192
+  chunk IDAT at offset 0x080aa, length 8192
+  chunk IDAT at offset 0x0a0b6, length 8192
+  chunk IDAT at offset 0x0c0c2, length 8192
+  chunk IDAT at offset 0x0e0ce, length 8192
+  chunk IDAT at offset 0x100da, length 8192
+  chunk IDAT at offset 0x120e6, length 8192
+  chunk IDAT at offset 0x140f2, length 8192
+  chunk IDAT at offset 0x160fe, length 8192
+  chunk IDAT at offset 0x1810a, length 8192
+  chunk IDAT at offset 0x1a116, length 1153
+  chunk IEND at offset 0x1a5a3, length 0
+  additional data after IEND chunk
+ERRORS DETECTED in third.png
+
+File: first.png (21095295 bytes)
+  chunk IHDR at offset 0x0000c, length 13
+    468 x 605 image, 24-bit RGB, non-interlaced
+  chunk pHYs at offset 0x00025, length 9: 5669x5669 pixels/meter (144 dpi)
+  chunk tEXt at offset 0x0003a, length 17, keyword: Software
+  chunk tEXt at offset 0x00057, length 23, keyword: User Comment
+  chunk IDAT at offset 0x0007a, length 8192
+    zlib: deflated, 32K window, default compression
+  chunk IDAT at offset 0x02086, length 8192
+  chunk IDAT at offset 0x04092, length 8192
+  chunk IDAT at offset 0x0609e, length 8192
+  chunk IDAT at offset 0x080aa, length 8192
+  chunk IDAT at offset 0x0a0b6, length 8192
+  chunk IDAT at offset 0x0c0c2, length 8192
+  chunk IDAT at offset 0x0e0ce, length 8192
+  chunk IDAT at offset 0x100da, length 8192
+  chunk IDAT at offset 0x120e6, length 8192
+  chunk IDAT at offset 0x140f2, length 8192
+  chunk IDAT at offset 0x160fe, length 8192
+  chunk IDAT at offset 0x1810a, length 8192
+  chunk IDAT at offset 0x1a116, length 8192
+  chunk IDAT at offset 0x1c122, length 8192
+  chunk IDAT at offset 0x1e12e, length 573
+  chunk IEND at offset 0x1e377, length 0
+  additional data after IEND chunk
+ERRORS DETECTED in first.png
+
+Errors were detected in 2 of the 2 files tested.
+很明显，附带了数据，于是计算偏移量：（这里就是我卡了很久的一个点），我本以为偏移量是0x1a5af(0x1a5a3+12)和0x1e389(0x1e377+12)但用dd命令切数据的时候不对，file命令输出两个data，正常来说，应该是输出磁盘的版本号等信息。所以判断是切错了。然后查资料才发现，IEND标记本身的位置，不是 IEND 块的起始。一个 chunk 的结构是：
+4字节长度 + 4字节类型 + N字节数据 + 4字节CRC
+所以 IEND 块 = 4 + 4 + 0 + 4 = 12 字节，但 pngcheck 报的 offset 是 类型字段 "IEND" 的位置，前面还有 4 字节的长度字段。所以真正偏移量应该是+8而不是+12。所以正确的dd命令是这样的：dd if=first.png of=disk1.img bs=1 skip=$((0x1e37f))和dd if=first.png of=disk1.img bs=1 skip=$((0x1e37f))。再用下面这些命令（运用mdadm重建阵列）验证一下，发现对了：
+file disk1.img disk3.img
+mdadm --examine disk1.img
+mdadm --examine disk3.img
+输出：
+isk1.img: Linux Software RAID version 1.2 (1) UUID= 20831c7:28ab02f5:18d27e2a:36a9ae1b name=storage01:flagstorage level=5 disks=3
+disk3.img: Linux Software RAID version 1.2 (1) UUID= 20831c7:28ab02f5:18d27e2a:36a9ae1b name=storage01:flagstorage level=5 disks=3
+──(kali㉿kali)-[~/Desktop]
+└─$ mdadm --examine disk1.img                                     
+disk1.img:
+          Magic : a92b4efc
+        Version : 1.2
+    Feature Map : 0x0
+     Array UUID : 020831c7:28ab02f5:18d27e2a:36a9ae1b
+           Name : storage01:flagstorage
+  Creation Time : Thu Oct  8 03:01:22 2026
+     Raid Level : raid5
+   Raid Devices : 3
+
+ Avail Dev Size : 38912 sectors (19.00 MiB 19.92 MB)
+     Array Size : 38912 KiB (38.00 MiB 39.85 MB)
+    Data Offset : 2048 sectors
+   Super Offset : 8 sectors
+   Unused Space : before=1968 sectors, after=0 sectors
+          State : clean
+    Device UUID : 9ab1eb96:8b42d64a:fa061313:35624c23
+
+    Update Time : Thu Oct  8 03:01:23 2026
+  Bad Block Log : 512 entries available at offset 16 sectors
+       Checksum : 845783c7 - correct
+         Events : 23
+
+         Layout : left-symmetric
+     Chunk Size : 64K
+
+   Device Role : Active device 0
+   Array State : A.A ('A' == active, '.' == missing, 'R' == replacing)
+                                                                             
+┌──(kali㉿kali)-[~/Desktop]
+└─$ mdadm --examine disk3.img                                              
+disk3.img:
+          Magic : a92b4efc
+        Version : 1.2
+    Feature Map : 0x0
+     Array UUID : 020831c7:28ab02f5:18d27e2a:36a9ae1b
+           Name : storage01:flagstorage
+  Creation Time : Thu Oct  8 03:01:22 2026
+     Raid Level : raid5
+   Raid Devices : 3
+
+ Avail Dev Size : 38912 sectors (19.00 MiB 19.92 MB)
+     Array Size : 38912 KiB (38.00 MiB 39.85 MB)
+    Data Offset : 2048 sectors
+   Super Offset : 8 sectors
+   Unused Space : before=1968 sectors, after=0 sectors
+          State : clean
+    Device UUID : 2f30fe2c:7452e1f0:2efadecf:3413850d
+
+    Update Time : Thu Oct  8 03:01:23 2026
+  Bad Block Log : 512 entries available at offset 16 sectors
+       Checksum : 6779b67c - correct
+         Events : 23
+
+         Layout : left-symmetric
+     Chunk Size : 64K
+
+   Device Role : Active device 2
+   Array State : A.A ('A' == active, '.' == missing, 'R' == replacing)
+这些参数足以来重建阵列了。
+下面是重建阵列的命令（用mdadm的create方法，强制拼盘）
+组装：
+sudo losetup /dev/loop0 disk1.img（--create 必须用 block device，所以要loop）
+sudo losetup /dev/loop1 disk3.img
+创建阵列：sudo mdadm --create /dev/md0 \
+  		--level=5 --raid-devices=3 \
+  		--chunk=64 --layout=left-symmetric \
+  		--assume-clean \
+  		/dev/loop0 missing /dev/loop1
+参数的意思：--create /dev/md0	创建新阵列设备
+--level=5	RAID 级别
+--raid-devices=3	阵列总盘数
+--chunk=64	条带大小，单位 KB
+--layout=left-symmetric	RAID5 校验布局
+--assume-clean	不初始化，直接按现有数据组阵
+/dev/loop0 missing /dev/loop1	成员盘顺序（缺位的那个用missing填）
+显示组装成功
+接下来选择挂起：
+sudo mkdir -p /mnt/raid
+sudo mount -o ro /dev/md0 /mnt/raid
+查看挂起目录
+ls -laR /mnt/raid/
+最后成功查看。发现盘里面有非常可疑的9张图片（这是出题人给的惊喜吗？这么多二次元）
+根据13，第二个没找到，那就是去找222，发现flag就写在图上，结束。
+总结：这道题考察了一个raid5阵列重建，说实话还是第一次碰到，搞明白是怎么回事花了很长时间。其实这种题做题步骤就是：pngcheck看是否有粘数据在IEND结尾，通过它输出的偏移量来计算数据起始点（dd命令用+8），然后就是file和mdadm检查，看是否被识别为盘。如果成功，先loop，然后运用mdadm的create方法重建阵列。重建成功后再挂起，挂起成功后去盘里找flag。
+
+PS:这题我做了三次了
+
+
